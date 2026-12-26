@@ -1,0 +1,59 @@
+.dp {display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;background:#17181b;font-size:14px}
+.dp-tabs {display:flex;flex:none;gap:4px;padding:0 14px;border-bottom:1px solid var(--line)}
+.dp-tabs button {position:relative;height:46px;padding:0 10px;color:var(--muted);font-size:14px;gap:7px}
+.dp-tabs button[aria-pressed=true] {color:var(--text)}
+.dp-tabs button[aria-pressed=true]::after {content:'';position:absolute;inset:auto 10px -1px;height:2px;background:var(--lime)}
+.dp-tabs button:focus-visible,.dp-passage:focus-visible {outline-offset:-3px}
+.dp-tabs span {font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.dp-list {position:relative;flex:1 1 auto;min-height:0;overflow-y:auto;margin:0;padding:0;list-style:none;scrollbar-width:thin;scrollbar-color:#4d4f54 transparent}
+.dp-empty {padding:24px;color:var(--muted)}
+.dp-note {display:grid;grid-template-columns:minmax(0,1fr);gap:9px;padding:14px 18px 10px;border-bottom:1px solid var(--line)}
+.dp-note.check {background:#d7baff12;box-shadow:inset 3px 0 0 var(--lilac)}
+.dp-line,.dp-tools {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.dp-jump {color:var(--lime);font-size:12px;gap:6px;padding:3px 8px;border-radius:5px;background:#d4fb7014;font-variant-numeric:tabular-nums}
+.dp-flag {padding:2px 8px;border-radius:5px;border:1px solid #805e50;color:var(--peach);font-size:12px;font-weight:600}
+.dp-flag.edit {border-color:#6f5a8c;color:var(--lilac)}
+.dp-done {display:inline-flex;align-items:center;gap:4px;margin-left:auto;color:var(--mint);font-size:12px}
+.dp-text {white-space:pre-wrap;overflow-wrap:anywhere}
+.dp-note.resolved .dp-text {color:var(--muted)}
+.dp-note.resolved video {opacity:.65}
+.dp-note video {display:block;width:100%;max-height:210px;border-radius:7px;background:#090a0b}
+.dp-hint {color:var(--muted);font-size:12px}
+.dp-link {margin-right:auto;padding:4px 8px;margin-left:-8px;border-radius:5px;font-size:13px;color:#dcdde1}
+.dp-note .icon {width:32px;height:32px;color:var(--muted)}
+.dp-confirm {display:grid;gap:9px;padding:11px;border-radius:7px;background:#25262b;font-size:13px}
+.dp textarea {display:block;width:100%;min-width:0;margin:0;padding:10px 12px;resize:vertical;max-height:180px;font:inherit;line-height:1.5;color:inherit;background:var(--bg);border:1px solid #505258;border-radius:7px}
+.dp textarea::placeholder {color:#a8aab1}
+.dp form {display:grid;gap:9px}
+.dp-compose {flex:none;padding:14px 16px;border-top:1px solid var(--line);background:var(--surface)}
+.dp-pin {display:inline-flex;align-items:center;gap:5px;margin-right:auto;font-size:12px;font-variant-numeric:tabular-nums;color:var(--lilac)}
+.dp-passage {display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;align-items:start;width:100%;padding:13px 18px;text-align:left;border-bottom:1px solid var(--line)}
+.dp-num {color:var(--muted);font-size:13px;line-height:21px;font-variant-numeric:tabular-nums}
+.dp-label {display:grid;gap:4px;min-width:0}
+.dp-label strong {font-weight:560;line-height:1.5;overflow-wrap:anywhere}
+.dp-label small {color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.dp-passage.selected,.dp-passage.selected:hover:not(:disabled) {background:#d7baff1f;box-shadow:inset 3px 0 0 var(--lilac)}
+.dp-passage[aria-current=true] .dp-num {color:var(--lime);font-weight:750}
+.dp-passage[aria-current=true] small {color:var(--lime)}
+.dp-was {color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.dp-check {display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.dp-check-note {padding-left:12px;border-left:3px solid var(--lilac);max-height:20dvh;overflow-y:auto}
+.dp-check-note video {width:auto;max-width:100%;height:18dvh}
+.dp-clips {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.dp-clips figure {margin:0;min-width:0}
+.dp-clips figcaption {display:flex;justify-content:space-between;margin-bottom:8px;font-size:15px}
+.dp-clips figcaption span {color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.dp-clips video {aspect-ratio:16/9;max-height:50dvh;object-fit:contain}
+
+@media (max-width:600px) {
+  .dp-clips {gap:8px}
+  .dp-clips figcaption {flex-direction:column}
+}
+@media (max-width:900px) {
+  .dp {height:auto}
+  .dp-flag.edit {min-height:38px}
+  .dp-list {overflow:visible}
+  .dp textarea {font-size:16px}
+  .dp .btn.small,.dp-link,.dp-jump {min-height:38px}
+  .dp-note .icon {width:38px;height:38px}
+}

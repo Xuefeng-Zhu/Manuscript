@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <title>Camera test · Manuscript</title>
+    <style>
+      #test-setup { max-width: 34rem; margin: 15vh auto; padding: 0 1.5rem; font: 16px/1.5 system-ui, sans-serif; }
+      #test-setup button { padding: .7rem 1.1rem; font: inherit; cursor: pointer; }
+      #test-source {
+        position: fixed; left: 6px; bottom: 6px; z-index: 9999; display: flex; align-items: center; gap: 5px;
+        padding: 2px 6px; border-radius: 4px; background: #111214; color: #fff;
+        font: 10px/1.4 system-ui, sans-serif; opacity: .7; pointer-events: none;
+      }
+      #test-source[hidden] { display: none; }
+      #test-source video { width: 16px; height: 9px; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <main id="test-setup">
+      <h1>Camera test</h1>
+      <p>Opens Manuscript with a looping demo video in place of the camera. Your real camera is never used.</p>
+      <button id="test-start" type="button">Start test with video</button>
+      <p id="test-error" role="alert"></p>
+    </main>
+    <div id="test-source" hidden>
+      <video src="/demo/after.mp4" muted loop playsinline preload="auto" aria-hidden="true"></video>
+      <span>Test source</span>
+    </div>
+    <script type="module" src="./camera.js"></script>
+  </body>
+</html>

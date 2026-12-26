@@ -1,0 +1,34 @@
+.dialog.retake-dialog {width:min(720px,calc(100vw - 24px));max-height:96dvh}
+.retake-dialog>div {padding:16px 20px 18px}
+.retake-dialog .dialogTop {margin-bottom:10px}
+.retake {display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.retake small {color:var(--muted);font-size:12px;font-weight:500}
+.retake-facts {display:flex;flex-wrap:wrap;gap:8px 26px;margin:0}
+.retake-facts dt {color:var(--muted);font-size:12px;line-height:1.4}
+.retake-facts dd {display:flex;align-items:center;gap:6px;margin:0;color:var(--lilac);font:14px/1.5 var(--mono);font-variant-numeric:tabular-nums}
+.retake-new dd {color:var(--lime)}
+.retake-stage {position:relative;width:100%;height:min(calc((100vw - 64px) * .5625),378px,calc(96dvh - 300px));min-height:190px;background:#090a0c;border-radius:9px;overflow:hidden}
+.retake-stage video {display:block;width:100%;height:100%;object-fit:contain}
+.retake-stage video[hidden] {display:none}
+.retake-empty,.retake-count,.retake-busy {position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:14px;text-align:center}
+.retake-empty .row {flex-wrap:wrap;justify-content:center}
+.retake-count {background:#090a0c59;color:var(--lime);font-size:88px;font-weight:750;line-height:1;pointer-events:none}
+.retake-busy {background:#090a0cc9;color:var(--lilac);font-weight:650}
+.retake-file {position:relative;display:inline-flex;align-items:center;gap:8px;cursor:pointer;overflow:hidden}
+.retake-file:hover {background:#292b30}
+.retake-file:focus-within {outline:2px solid var(--focus);outline-offset:3px}
+.retake-file input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.retake-label {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 14px}
+.retake-audio {display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+.retake-actions {flex-wrap:wrap;justify-content:flex-end}
+.retake-actions>:first-child {margin-right:auto}
+.retake-clock {display:flex;align-items:center;gap:8px;color:var(--lilac);font:14px var(--mono)}
+.retake-clock svg {color:var(--peach)}
+
+@media (max-width:720px) {
+  .retake-dialog>div {padding:14px}
+  .retake-facts {gap:6px 20px}
+  .retake-label {grid-template-columns:minmax(0,1fr)}
+  .retake-actions {gap:8px}
+  .retake-actions .btn {padding-inline:11px;font-size:13px}
+}

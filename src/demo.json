@@ -1,0 +1,73 @@
+{
+  "title": "Dinner plans",
+  "a": {
+    "src": "/demo/before.mp4",
+    "poster": "/demo/before.jpg",
+    "posterAt": 5.4,
+    "duration": 18.066667,
+    "segments": [
+      {
+        "start": 0.3,
+        "end": 1.6,
+        "text": "How are you?",
+        "thumb": "/demo/before-0.jpg"
+      },
+      {
+        "start": 3.633,
+        "end": 7.066,
+        "text": "I need to charge my phone before leaving.",
+        "thumb": "/demo/before-1.jpg"
+      },
+      {
+        "start": 8.4,
+        "end": 11.566,
+        "text": "I want to order pizza for dinner tonight.",
+        "thumb": "/demo/before-2.jpg"
+      },
+      {
+        "start": 12.833,
+        "end": 16.799,
+        "text": "He always forgets the keys on the kitchen table.",
+        "thumb": "/demo/before-3.jpg"
+      }
+    ]
+  },
+  "b": {
+    "src": "/demo/after.mp4",
+    "poster": "/demo/after.jpg",
+    "posterAt": 4.4,
+    "duration": 17,
+    "segments": [
+      {
+        "start": 0.3,
+        "end": 1.6,
+        "text": "How are you?",
+        "thumb": "/demo/after-0.jpg"
+      },
+      {
+        "start": 3.2,
+        "end": 4.767,
+        "text": "My phone is dead.",
+        "thumb": "/demo/after-1.jpg"
+      },
+      {
+        "start": 4.933,
+        "end": 6.767,
+        "text": "I need to charge it before I leave.",
+        "thumb": "/demo/after-2.jpg"
+      },
+      {
+        "start": 7.2,
+        "end": 10.5,
+        "text": "I want to order pizza for dinner tonight.",
+        "thumb": "/demo/after-3.jpg"
+      },
+      {
+        "start": 12.067,
+        "end": 15.766,
+        "text": "How do I get to the store from here?",
+        "thumb": "/demo/after-4.jpg"
+      }
+    ]
+  }
+}

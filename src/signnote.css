@@ -1,0 +1,29 @@
+.signnote p {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.signnote video[hidden] {
+  display: none;
+}
+
+.signnote video:not([hidden]) {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 48dvh;
+  background: #090a0c;
+  object-fit: contain;
+  border-radius: 9px;
+}
+
+.signnote-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.signnote-clock {
+  margin-right: auto;
+  font: 14px ui-monospace, monospace;
+  color: var(--lilac);
+}

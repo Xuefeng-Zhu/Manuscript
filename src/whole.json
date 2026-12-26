@@ -1,0 +1,62 @@
+{
+  "title": "Dinner plans · Gaze · Full A/B",
+  "a": {
+    "src": "/demo/before.mp4",
+    "duration": 18.066667,
+    "segments": [
+      {
+        "start": 0.3,
+        "end": 1.6,
+        "text": "How are you?"
+      },
+      {
+        "start": 3.633,
+        "end": 5.067,
+        "text": "I need to charge my phone."
+      },
+      {
+        "start": 6.933,
+        "end": 11.567,
+        "text": "I want to order pizza for dinner tonight."
+      },
+      {
+        "start": 12.667,
+        "end": 16.9,
+        "text": "He always forgets the keys on the kitchen table."
+      }
+    ],
+    "source": "sign-speak"
+  },
+  "b": {
+    "src": "/demo/after.mp4",
+    "duration": 17,
+    "segments": [
+      {
+        "start": 0.3,
+        "end": 1.6,
+        "text": "How are you?"
+      },
+      {
+        "start": 3.367,
+        "end": 4.667,
+        "text": "My phone is dead."
+      },
+      {
+        "start": 4.833,
+        "end": 6.933,
+        "text": "I need to charge my battery before leaving."
+      },
+      {
+        "start": 7.233,
+        "end": 10.533,
+        "text": "I want to order pizza for dinner tonight."
+      },
+      {
+        "start": 12.1,
+        "end": 15.667,
+        "text": "How do I get to the store from here?"
+      }
+    ],
+    "source": "sign-speak"
+  }
+}

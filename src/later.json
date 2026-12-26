@@ -1,0 +1,36 @@
+{
+  "src": "/demo/later.mp4",
+  "duration": 17,
+  "segments": [
+    {
+      "start": 0.3,
+      "end": 1.6,
+      "text": "How are you?",
+      "thumb": "/demo/later-0.jpg"
+    },
+    {
+      "start": 3.2,
+      "end": 6.5,
+      "text": "I want to order pizza for dinner tonight.",
+      "thumb": "/demo/later-1.jpg"
+    },
+    {
+      "start": 7.9,
+      "end": 9.467,
+      "text": "My phone is dead.",
+      "thumb": "/demo/later-2.jpg"
+    },
+    {
+      "start": 9.633,
+      "end": 11.467,
+      "text": "I need to charge it before I leave.",
+      "thumb": "/demo/later-3.jpg"
+    },
+    {
+      "start": 12.067,
+      "end": 15.766,
+      "text": "How do I get to the store from here?",
+      "thumb": "/demo/later-4.jpg"
+    }
+  ]
+}

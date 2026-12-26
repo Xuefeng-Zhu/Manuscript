@@ -1,0 +1,32 @@
+.filmstrip {width:100%;min-width:0;height:104px;padding:0 24px;box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.film-track {position:relative;height:100%}
+.film-scrub {position:absolute;inset:0;cursor:pointer;touch-action:none;border-radius:6px}
+.film-ticks {position:absolute;inset:0 0 auto;height:20px;pointer-events:none}
+.film-ticks span {position:absolute;bottom:0;height:7px;border-left:1px solid #65676e}
+.film-ticks b {position:absolute;left:5px;bottom:1px;font:11px/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+.film-frames {position:absolute;inset:24px 0 20px;overflow:hidden;background:#24252a}
+.film-frames canvas {display:block;width:100%;height:100%}
+.film-dim,.film-range {position:absolute;top:0;bottom:0;box-sizing:border-box;pointer-events:none}
+.film-dim {background:#111214b8}
+.film-range {background:color-mix(in srgb,var(--lilac) 26%,transparent);border-block:3px solid var(--lilac)}
+.film-handle {position:absolute;top:24px;bottom:20px;width:18px;background:var(--lilac);cursor:ew-resize;touch-action:none;z-index:2}
+.film-handle::before {content:'';position:absolute;inset:-4px 0}
+.film-handle::after {content:'';position:absolute;left:7px;top:50%;width:4px;height:22px;transform:translateY(-50%);border-inline:1px solid #2b1b40;box-sizing:border-box}
+.film-start {transform:translateX(-100%);border-radius:6px 0 0 6px}
+.film-start::before {left:-6px}
+.film-end {border-radius:0 6px 6px 0}
+.film-end::before {right:-6px}
+.film-playhead {position:absolute;top:14px;bottom:16px;width:2px;margin-left:-1px;background:var(--lime);box-shadow:0 0 0 1px #11121499;pointer-events:none;z-index:3}
+.film-playhead::before {content:'';position:absolute;top:0;left:-4px;width:10px;height:10px;border-radius:3px 3px 5px 5px;background:var(--lime)}
+.film-pin {position:absolute;bottom:0;width:24px;height:20px;padding:0;margin-left:-12px;border:0;background:none;cursor:pointer;z-index:4;touch-action:manipulation}
+.film-pin:hover:not(:disabled) {background:none}
+.film-pin::before {content:'';position:absolute;left:7px;top:6px;width:10px;height:10px;box-sizing:border-box;border-radius:50% 50% 50% 2px;transform:rotate(135deg);background:var(--text);border:1px solid var(--bg)}
+.film-pin.needs-review::before {background:var(--peach)}
+.film-pin:hover::before {scale:1.25}
+.film-scrub:focus-visible,.film-handle:focus-visible,.film-pin:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
+@media (pointer:coarse) {
+  .film-handle {width:22px}
+  .film-handle::after {left:9px}
+  .film-start::before {left:-18px}
+  .film-end::before {right:-18px}
+}

@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.DS_Store
+public/demo/
+*.manuscript
+*.mp4
+*.webm
+*.mov
+*.mkv
+*.m4v
+*.log
+coverage/

@@ -1,0 +1,18 @@
+.timing.edited {color:var(--lime)}
+.previews.solo {grid-template-columns:minmax(0,1fr);width:100%;max-width:max(320px,calc(62dvh * 16 / 9));margin-inline:auto}
+.previews.solo .caption {text-align:center}
+.previews.solo ~ .transport {justify-content:center}
+/* The timing dialog always lists both drafts. */
+.previews.solo ~ .timing-dialog .timing-side ~ .timing-side {display:none}
+@media (max-width:720px) {
+  .previews.solo .preview .caption {padding-left:0}
+  .previews.solo .preview .caption::before {content:none}
+}
+@media (max-width:390px) {
+  .cluster .timing {width:28px}
+}
+@media (max-width:350px) {
+  .transport .cluster {gap:0}
+  .cluster .timing {width:26px}
+  .transport .mode {padding-inline:5px}
+}
