@@ -12,6 +12,7 @@ const maxSegments = 200
 const slack = 0.05 // Timestamps can round slightly past the last frame.
 const kinds = ['original', 'review', 'same', 'added', 'removed', 'moved', 'changed']
 const sources = ['captions', 'sign-speak', 'local']
+const follows = ['matched', 'confirmed', 'suggested', 'uncertain']
 const videoType = /^video\/[a-z0-9.+-]+(?:; ?[a-z0-9-]+=(?:"[a-z0-9., +_-]*"|[a-z0-9.,+_-]+))*$/i
 const imageKey = /poster|thumb|sprite|strip|image/i
 const address = /^\s*(?:[a-z][a-z0-9+.-]*:\/\/|[\\/]{2}|data:|blob:)/i
@@ -45,6 +46,7 @@ function checkDraft(draft, count) {
   for (const segment of draft.segments) {
     checkSpan(segment, draft.duration, 'passage timing')
     check(isText(segment.text), 'passage text')
+    check(segment.takeId === undefined || isId(segment.takeId), 'passage take')
   }
   // The player loads images named by a draft, so a backup may not name any.
   for (const [key, value] of Object.entries(draft)) {
@@ -94,6 +96,7 @@ function checkNotes(notes, sides, lengths, count) {
       isIndex(note.anchor, lengths[note.side]) && typeof note.resolved === 'boolean', 'note')
     check(note.at === undefined || (isTime(note.at) && note.at <= sides[note.side].duration + slack), 'note time')
     check([note.needsReview, note.unmapped].every(flag => flag === undefined || typeof flag === 'boolean'), 'note status')
+    check(note.follow === undefined || follows.includes(note.follow), 'note match')
     check(note.text === undefined || isText(note.text), 'note text')
     check(note.media === undefined ? isText(note.text) : isIndex(note.media, count), 'signed note')
   }

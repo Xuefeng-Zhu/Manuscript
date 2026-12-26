@@ -1,5 +1,6 @@
 import { align } from './align.mjs'
 import { part } from './review.mjs'
+import { matchPhrase } from './meaning.mjs'
 
 const exact = 1e-5 // Cut times are sent to the renderer with six decimals.
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
@@ -52,11 +53,15 @@ function place(book, version, note) {
   const from = part(project, row, 'a'), span = part(project, row, 'b')
   const fraction = timed ? clamp((note.at - from.start) / (from.end - from.start), 0, 1) : 0
   const at = clamp(span.start + fraction * (span.end - span.start), 0, draft.duration)
-  return { span, timed, at, anchor: timed ? nearest(draft.segments, row.b, at) : row.b[0] }
+  return { span, timed, at, anchor: timed ? nearest(draft.segments, row.b, at) : row.b[0], row: row.b }
 }
 
 const remainder = 'Remaining footage'
+const newTake = 'New take'
 const maxSegments = 200
+const maxPhrases = 196 // Leaves room for the footage around the take.
+const minConfidence = 0.8
+const nearCue = 0.5 // Seconds a pin may sit outside its caption and still belong to it.
 
 function cutFor(draft, result) {
   const start = clamp(result.start, 0, draft.duration), end = clamp(result.end, 0, draft.duration)
@@ -87,24 +92,54 @@ function limitPieces(pieces) {
       const pair = [pieces[i], pieces[i + 1]]
       if (pair.some(p => p.fresh)) continue
       const neutral = pair.filter(p => p.cue.text === remainder).length
-      const cost = [1, 2, 0][neutral] * 1e6 + pair[1].cue.end - pair[0].cue.start
+      // Mixing takes is the last resort, because pins find their choices by take.
+      const mixed = pair[0].cue.takeId !== pair[1].cue.takeId
+      const cost = ([1, 2, 0][neutral] + (mixed ? 3 : 0)) * 1e6 + pair[1].cue.end - pair[0].cue.start
       if (cost < lowest) { best = i; lowest = cost }
     }
+    if (lowest === Infinity) throw new Error('This video has too many passages.')
     const [x, y] = pieces.slice(best, best + 2)
     const text = [...new Set([x.cue.text, y.cue.text])].join(' ')
     const cue = { ...x.cue, end: Math.max(x.cue.end, y.cue.end), text }
+    const takeId = x.cue.takeId ?? y.cue.takeId
+    if (takeId) cue.takeId = takeId
+    if (x.cue.untimed || y.cue.untimed) cue.untimed = true
     pieces.splice(best, 2, { cue, from: [...x.from, ...y.from], whole: false })
   }
   return pieces
 }
 
+// Recognition times are relative to the take. Phrases without usable times are
+// skipped, and the closest neighbors join when there are too many.
+function takeCues(recognition, cut, takeId) {
+  const list = Array.isArray(recognition?.segments) ? recognition.segments : []
+  const length = cut.takeEnd - cut.start
+  const cues = list.filter(s => Number.isFinite(s?.start) && Number.isFinite(s.end) && typeof s.text === 'string' && s.text.trim())
+    .map(s => ({ start: clamp(s.start, 0, length), end: clamp(s.end, 0, length), text: s.text.trim() }))
+    .filter(s => s.end - s.start > exact)
+    .sort((x, y) => x.start - y.start)
+    .map(s => ({ start: cut.start + s.start, end: Math.min(cut.start + s.end, cut.takeEnd), text: s.text, takeId,
+      ...(recognition.timed === false && { untimed: true }) }))
+  while (cues.length > maxPhrases) {
+    let best = 0
+    for (let i = 1; i < cues.length - 1; i++) {
+      if (cues[i + 1].end - cues[i].start < cues[best + 1].end - cues[best].start) best = i
+    }
+    const [x, y] = cues.slice(best, best + 2)
+    cues.splice(best, 2, { ...x, end: Math.max(x.end, y.end), text: x.text + ' ' + y.text })
+  }
+  return cues
+}
+
 // Each piece remembers the passages it came from.
-function splitPassages(draft, cut, label) {
-  const pieces = [{ cue: { start: cut.start, end: cut.takeEnd, text: label || 'New take' }, from: [], fresh: true }]
+function splitPassages(draft, cut, label, phrases) {
+  const fresh = phrases.length ? phrases : [{ start: cut.start, end: cut.takeEnd, text: label || newTake }]
+  const pieces = fresh.map(cue => ({ cue, from: [], fresh: true }))
   draft.segments.forEach((cue, i) => {
+    const { takeId, untimed, ...rest } = cue
     const add = (start, end, whole) => {
-      const text = whole ? cue.text : remainder
-      if (end - start > exact) pieces.push({ cue: { ...cue, start, end, text }, from: [i], whole })
+      const next = whole ? { ...cue, start, end } : { ...rest, start, end, text: remainder }
+      if (end - start > exact) pieces.push({ cue: next, from: [i], whole })
     }
     if (!cut.overlaps(cue)) return add(cut.move(cue.start), cue.end <= cut.start + exact ? cue.end : cut.move(cue.end), true)
     add(cue.start, cut.start, false)
@@ -113,21 +148,62 @@ function splitPassages(draft, cut, label) {
   return limitPieces(pieces.sort((x, y) => x.cue.start - y.cue.start))
 }
 
-function moveNote(book, version, note, cut, pieces) {
+// The captions a note was about. Placeholders and take titles are not captions.
+function sourceFor(book, draft, found) {
+  const { anchor, timed, at, row = [anchor] } = found
+  const holds = s => at >= s.start && at < s.end
+  let cues = (timed ? [anchor] : row).map(i => draft.segments[i]).filter(Boolean)
+  if (timed && !cues.some(holds)) {
+    const holding = draft.segments.filter(holds)
+    if (holding.length) cues = holding
+  }
+  const titles = new Set([newTake, 'Full video', ...book.versions.map(v => v.edit?.label).filter(Boolean)])
+  const real = cues.filter(s => s.text?.trim() && !s.text.includes(remainder) && (s.takeId || !titles.has(s.text)))
+  return { cues: real, complete: real.length > 0 && real.length === cues.length }
+}
+
+// Find the phrase in the new take that a note belongs to. Anything less than a
+// clear match waits for confirmation.
+function followNote(book, draft, note, found, cut, phrases, confidence) {
+  const { cues, complete } = sourceFor(book, draft, found)
+  const match = matchPhrase(cues.map(s => s.text).join(' '), note.text ?? '', phrases)
+  const known = !!phrases[match?.index]
+  // One caption across the whole take or video has no timing of its own.
+  const untimed = [...cues, ...phrases].some(s => s.untimed) || (draft.segments.length === 1 && !draft.segments[0].takeId &&
+    draft.segments[0].end - draft.segments[0].start >= draft.duration - nearCue)
+  const covered = cues.every(s => s.start >= cut.start - exact && s.end <= cut.end + exact)
+  const close = !found.timed || cues.some(s => gapTo(s, found.at) <= nearCue)
+  const waiting = note.needsReview || note.unmapped || ['suggested', 'uncertain'].includes(note.follow)
+  const sure = confidence == null || confidence >= minConfidence
+  let status = known && ['matched', 'suggested'].includes(match.status) ? match.status : 'uncertain'
+  if (!sure) status = 'uncertain'
+  else if (status === 'matched' && !(complete && !untimed && covered && close && !waiting)) status = 'suggested'
+  return { phrase: phrases[known ? match.index : 0], status }
+}
+
+function moveNote(book, version, note, cut, pieces, phrases, confidence) {
   const found = place(book, version, note)
+  const { unmapped, follow, ...rest } = note
   // Keep it on the original rather than guess where it belongs.
-  if (!found) return { ...note, needsReview: true, unmapped: true }
-  const { unmapped, ...rest } = note
+  if (!found) return { ...rest, needsReview: true, unmapped: true }
   const { span, anchor, timed } = found
-  const affected = timed ? cut.isInside(found.at) : cut.overlaps(span)
-  const at = cut.move(found.at)
   const cues = pieces.map(p => p.cue)
-  const take = pieces.findIndex(p => p.fresh)
   const own = [...pieces.keys()].filter(i => pieces[i].from.includes(anchor))
-  const inTake = cut.isInside(found.at) || !own.length
+  const affected = timed ? cut.isInside(found.at) : cut.overlaps(span)
+  if (phrases.length && affected) {
+    const { phrase, status } = followNote(book, version.b ?? book.a, note, found, cut, phrases, confidence)
+    return { ...rest, side: 'b', anchor: cues.indexOf(phrase), at: phrase.start,
+      follow: status, resolved: false, needsReview: status !== 'matched' }
+  }
+  const at = cut.move(found.at)
+  const take = [...pieces.keys()].filter(i => pieces[i].fresh)
+  // A pin in the gap beside a replaced caption keeps its frame and its status.
+  const next = nearest(cues, cut.isInside(found.at) ? take : own.length ? own : cues.keys(), at)
   return {
-    ...rest, side: 'b', anchor: inTake ? take : nearest(cues, own, at),
+    ...rest, side: 'b', anchor: next,
     ...((timed || affected) && { at }),
+    // Without its translated phrase, an earlier match no longer means anything.
+    ...(follow && !affected && (!own.length || cues[next].takeId) && { follow }),
     ...(affected && { resolved: false, needsReview: true }),
   }
 }
@@ -152,11 +228,14 @@ export function editedVersion(book, result) {
   const draft = version.b ?? book.a
   const label = result.label?.trim() ?? ''
   const cut = cutFor(draft, result)
-  const pieces = splitPassages(draft, cut, label)
+  const id = crypto.randomUUID()
+  const phrases = takeCues(result.recognition, cut, id)
+  const pieces = splitPassages(draft, cut, label, phrases)
+  const confidence = result.recognition?.confidence
   return {
-    id: crypto.randomUUID(), createdAt: Date.now(),
+    id, createdAt: Date.now(),
     b: { src: result.src, blob: result.blob, duration: result.duration, source: draft.source, segments: pieces.map(p => p.cue) },
-    notes: version.notes.map(note => moveNote(book, version, note, cut, pieces)),
+    notes: version.notes.map(note => moveNote(book, version, note, cut, pieces, phrases, confidence)),
     timing: moveTiming(version.timing, cut, pieces),
     edit: { parentId: version.id, start: cut.start, end: cut.end, takeDuration: result.takeDuration, label },
   }

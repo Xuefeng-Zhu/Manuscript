@@ -18,6 +18,7 @@ export default defineConfig(({mode})=>{
   return {
     define:{__HAS_DEMO__:JSON.stringify(hasDemo)},
     plugins:[react(),{name:'manuscript-local', configureServer:addRoutes,configurePreviewServer:addRoutes}],
+    optimizeDeps:{exclude:['@ternlight/base']},
     server:{host:'127.0.0.1',port:5196,strictPort:true,cors:false},
     preview:{host:'127.0.0.1',port:5196,strictPort:true,cors:false}
   }

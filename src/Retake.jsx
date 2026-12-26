@@ -1,7 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, Circle, FileVideo, Play, RotateCcw, Square, Video, VolumeX } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Circle, FileVideo, Languages, Play, RotateCcw, Square, Video, VolumeX } from 'lucide-react'
 import { Modal } from './Modal.jsx'
+import { prepareMeaning } from './meaning.mjs'
+import { blockedReason, translateTake, translationStatus } from './translateTake.mjs'
 import './retake.css'
+
+const noTranslation = { stage: '', recognition: null, error: '' }
+
+// Notes can still be matched by hand if the local model is unavailable.
+function prepareNotes(signal) {
+  return new Promise(resolve => {
+    signal.addEventListener('abort', resolve, { once: true })
+    Promise.resolve().then(prepareMeaning).catch(() => {}).then(resolve)
+  })
+}
 
 const MAX_BYTES = 128 * 1024 * 1024
 const LIMIT = 120
@@ -42,6 +54,55 @@ export default function Retake({ draft, start, end, onApply, onClose }) {
   const [result, setResult] = useState(null)
   const [label, setLabel] = useState('')
   const [error, setError] = useState('')
+  const job = useRef(null)
+  const [available, setAvailable] = useState(null)
+  const [translation, setTranslation] = useState(noTranslation)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    translationStatus(controller.signal)
+      .then(setAvailable)
+      .catch(() => { if (!controller.signal.aborted) setAvailable(false) })
+    return () => {
+      controller.abort()
+      job.current?.abort()
+      job.current = null
+    }
+  }, [])
+
+  function clearTranslation() {
+    job.current?.abort()
+    job.current = null
+    setTranslation(noTranslation)
+  }
+
+  async function translate() {
+    if (finished.current || phase !== 'result' || !playable || !available || job.current || translation.recognition) return
+    const { takeDuration } = result
+    if (blockedReason(take.blob, takeDuration)) return
+    const controller = new AbortController()
+    job.current = controller
+    setTranslation({ stage: 'sending', recognition: null, error: '' })
+    try {
+      const recognition = await translateTake(take.blob, takeDuration, controller.signal)
+      if (job.current !== controller) return
+      setTranslation({ stage: 'matching', recognition, error: '' })
+      await prepareNotes(controller.signal)
+      if (job.current !== controller) return
+      setTranslation({ stage: '', recognition, error: '' })
+    } catch (err) {
+      if (job.current === controller) setTranslation({ stage: '', recognition: null, error: err.message })
+    } finally {
+      if (job.current === controller) job.current = null
+    }
+  }
+
+  // A finished translation is kept, so skipping the local step never pays twice.
+  function stopTranslation() {
+    job.current?.abort()
+    job.current = null
+    setTranslation(now => ({ ...now, stage: '' }))
+  }
 
   function discardOutput() {
     request.current?.abort()
@@ -64,6 +125,7 @@ export default function Retake({ draft, start, end, onApply, onClose }) {
     release(active.current)
     active.current = null
     discardOutput()
+    clearTranslation()
     if (live.current) live.current.srcObject = null
     setTake(null)
     setPlayable(false)
@@ -246,17 +308,21 @@ export default function Retake({ draft, start, end, onApply, onClose }) {
 
   function apply() {
     const edited = output.current
-    if (finished.current || phase !== 'result' || !playable || !edited) return
+    if (finished.current || phase !== 'result' || !playable || !edited || job.current) return
     finished.current = true
     output.current = null
     release(active.current)
     active.current = null
-    onApply({ ...edited, label: label.trim() })
+    onApply({ ...edited, label: label.trim(), recognition: translation.recognition })
   }
 
   const camera = cameraPhases.includes(phase)
   const recording = phase === 'recording'
   const rendering = phase === 'rendering'
+  const translating = !!translation.stage
+  const phrases = translation.recognition?.segments ?? []
+  const blocked = !result ? '' : blockedReason(take.blob, result.takeDuration)
+    || (available === false ? 'Sign-Speak isn’t set up here. You can still apply this take.' : '')
   const change = result ? result.duration - draft.duration : 0
   const changeText = Math.abs(change) < 0.005 ? 'Same length' : (change > 0 ? '+' : '−') + seconds(Math.abs(change))
 
@@ -315,6 +381,25 @@ export default function Retake({ draft, start, end, onApply, onClose }) {
             : take.uploaded ? 'Audio from this video may not be kept. Check the sound in the preview.'
               : 'This take has no sound. The replaced section may be silent.'}</p>
         </>}
+        {phase === 'result' && <section className="retake-translate" aria-label="Take translation">
+          <div className="retake-translate-row">
+            <div role="status">{translation.stage === 'sending' ? 'Translating this take… This can take up to 4 minutes.'
+              : translation.stage === 'matching' ? 'Translated. Getting ready to match notes on this device…'
+                : translation.recognition?.timed === false ? <><strong>Translated without usable timing</strong>
+                  <small>Sign-Speak responded, but didn’t give usable phrase times. The whole take will be offered for review.</small></>
+                : phrases.length ? <strong>{phrases.length} translated {phrases.length === 1 ? 'phrase' : 'phrases'}</strong>
+                  : <small id="retake-consent">{blocked || 'Optional. Sends only this new clip, including any audio, to Sign-Speak and uses credits. Your notes stay on this device. By clicking, you confirm you have permission to send it.'}</small>}</div>
+            {translating
+              ? <button className="btn small" onClick={stopTranslation}>{translation.stage === 'sending' ? 'Cancel translation' : 'Skip'}</button>
+              : !phrases.length && <button className="btn small" aria-describedby="retake-consent"
+                disabled={!available || !!blocked || !playable} onClick={event => { if (event.detail < 2) translate() }}>
+                <Languages size={15} />{translation.error ? 'Try again' : 'Translate this take'}</button>}
+          </div>
+          {phrases.length > 0 && <ol tabIndex={0} aria-label="Translated phrases">
+            {phrases.map((phrase, i) => <li key={i}>{phrase.text}</li>)}
+          </ol>}
+          {translation.error && <p className="error" role="alert">{translation.error} Trying again may use more credits. You can also apply without a translation.</p>}
+        </section>}
         {error && <p className="error" role="alert">{error}</p>}
         <div className="row retake-actions">
           {recording || phase === 'finishing'
@@ -332,9 +417,9 @@ export default function Retake({ draft, start, end, onApply, onClose }) {
           </>}
           {rendering && <button className="btn" onClick={() => backToTake()}><ArrowLeft size={16} />Back</button>}
           {phase === 'result' && <>
-            <button className="btn" onClick={() => backToTake()}><ArrowLeft size={16} />Back</button>
+            <button className="btn" disabled={translating} onClick={() => backToTake()}><ArrowLeft size={16} />Back</button>
             <button className="btn" disabled={!playable} onClick={playJoins}><RotateCcw size={16} />Replay joins</button>
-            <button className="btn primary" disabled={!playable} onClick={apply}><Check size={17} />Apply replacement</button>
+            <button className="btn primary" disabled={!playable || translating} onClick={apply}><Check size={17} />Apply replacement</button>
           </>}
         </div>
       </div>

@@ -115,6 +115,9 @@ function Rail({ project, rows, notes, index, filter, changeFilter, visible, sele
   </aside>
 }
 
+// A note with an unconfirmed position stays open until it is kept, moved or matched in the editor.
+const awaitsReview = n => !n.resolved && (!!n.needsReview || ['suggested', 'uncertain'].includes(n.follow))
+
 function Notes({ notes, project, row, open, toggle, onAdd, onEdit, onRemove, mark, jump, input, revise, switched }) {
   const [text, setText] = useState('')
   const [at, setAt] = useState(null)
@@ -166,7 +169,9 @@ function Notes({ notes, project, row, open, toggle, onAdd, onEdit, onRemove, mar
           ? <button className="btn small jump" onClick={() => jump(n.side, n.at)}><Play size={13}/>Jump to {time(n.at)}</button>
           : <>{a && range(a)}{a && b && <ArrowRight size={14}/>}{b && range(b)}</>}</div>
         <div className="note-actions">
-          <button className="btn small" onClick={() => toggle(n.id)}>{n.resolved ? <><CheckCheck size={15}/>Reopen</> : 'Resolve'}</button>
+          {awaitsReview(n) && <span id={'review-' + n.id}>Go Back to editor and confirm this note’s position before resolving.</span>}
+          <button className="btn small" disabled={awaitsReview(n)} aria-describedby={awaitsReview(n) ? 'review-' + n.id : undefined}
+            onClick={() => toggle(n.id)}>{n.resolved ? <><CheckCheck size={15}/>Reopen</> : 'Resolve'}</button>
           {n.id !== 'sample' && <>
             {!n.url && <button className="icon" aria-label="Edit note" title="Edit note" onClick={e => show(e, n.id, n.text)}><Pencil size={17}/></button>}
             <button className="icon" aria-label="Remove note" title="Remove note" onClick={e => show(e, n.id)}><Trash2 size={17}/></button>

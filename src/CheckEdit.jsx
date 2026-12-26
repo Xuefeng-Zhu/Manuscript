@@ -1,25 +1,30 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Check, RotateCcw } from 'lucide-react'
 import { Modal } from './Modal.jsx'
-import { time as clock } from './review.mjs'
+import { time as clock, range } from './review.mjs'
 
 const LEAD = 1
 const TAIL = 1.5
 const DRIFT = 0.15
 
-export default function CheckEdit({ note, before, after, onKeep, onClose }) {
+// With phrases, the note moves only to a phrase the reviewer confirms.
+export default function CheckEdit({ note, before, after: estimate, phrases, initial = null, onKeep, onConfirm, onClose }) {
   const left = useRef(null)
   const right = useRef(null)
   const frame = useRef(0)
+  const group = useId()
   const [error, setError] = useState('')
+  const [choice, setChoice] = useState(initial)
+  const chosen = phrases?.find(p => p.index === choice)
+  const after = chosen ? { ...estimate, at: chosen.start, end: chosen.end } : estimate
   // A shared lead keeps both note positions on screen at the same moment.
-  const lead = Math.min(LEAD, before.at, after.at)
+  const lead = Math.min(LEAD, before?.at ?? LEAD, after.at)
 
   function replay() {
     cancelAnimationFrame(frame.current)
     setError('')
-    const clips = [[left.current, before], [right.current, after]].map(([el, { at, draft }]) =>
-      ({ el, start: at - lead, stop: Math.min(draft.duration, at + TAIL), done: false }))
+    const clips = [[left.current, before], [right.current, after]].filter(([, side]) => side).map(([el, { at, end = 0, draft }]) =>
+      ({ el, start: at - lead, stop: Math.min(draft.duration, Math.max(end, at + TAIL)), done: false }))
     const each = test => clips.every(({ el }) => test(el))
     clips.forEach(({ el }) => el.pause())
     let phase = 'load'
@@ -45,8 +50,10 @@ export default function CheckEdit({ note, before, after, onKeep, onClose }) {
           return
         }
         const [x, y] = clips
-        const target = y.start + x.el.currentTime - x.start
-        if (!x.done && !y.done && each(el => !el.seeking) && Math.abs(y.el.currentTime - target) > DRIFT) y.el.currentTime = target
+        if (y && !x.done && !y.done && each(el => !el.seeking)) {
+          const target = y.start + x.el.currentTime - x.start
+          if (Math.abs(y.el.currentTime - target) > DRIFT) y.el.currentTime = target
+        }
       }
       frame.current = requestAnimationFrame(tick)
     }
@@ -55,23 +62,33 @@ export default function CheckEdit({ note, before, after, onKeep, onClose }) {
   useEffect(() => {
     replay()
     return () => cancelAnimationFrame(frame.current)
-  }, [])
+  }, [choice])
 
   const clip = (label, ref, { at, draft }) => <figure>
     <figcaption><strong>{label}</strong><span>{clock(at)}</span></figcaption>
     <video ref={ref} src={draft.src} aria-label={label + ' the edit'} controls muted playsInline preload="auto"
       onError={() => setError('Unable to play one of these videos in your browser.')}/>
   </figure>
-  return <Modal title="Check edit" className="wide" onClose={onClose}>
+  return <Modal title={phrases ? 'Review match' : 'Check edit'} className="wide" onClose={onClose}>
     <div className="dp-check">
       <div className="dp-check-note">{note.url
         ? <video src={note.url} aria-label="Signed feedback" controls muted playsInline preload="metadata"/>
         : <p className="dp-text">{note.text}</p>}</div>
-      <div className="dp-clips">{clip('Before', left, before)}{clip('After', right, after)}</div>
+      <div className={'dp-clips' + (before ? '' : ' single')}>{before && clip('Before', left, before)}{clip('After', right, after)}</div>
+      {!before && <p className="dp-hint">The original moment is not available to compare.</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      <div className="row end">
-        <button className="btn" onClick={replay}><RotateCcw size={16}/>Replay both</button>
-        <button className="btn primary" onClick={onKeep}><Check size={17}/>Keep position</button>
+      {phrases && <fieldset className="dp-phrases">
+        <legend>Which phrase in the new take does this note belong to?</legend>
+        <div className="dp-options">{phrases.map(p => <label key={p.index} className="dp-option">
+          <input type="radio" name={group} checked={p.index === choice} onChange={() => setChoice(p.index)}/>
+          <span className="dp-label"><strong>{p.text?.trim() || 'No captions'}</strong><small>{range(p)}</small></span>
+        </label>)}</div>
+      </fieldset>}
+      <div className="row end dp-actions">
+        {phrases && <button className="btn" onClick={onClose}>Cancel</button>}
+        <button className="btn" onClick={replay}><RotateCcw size={16}/>{before ? 'Replay both' : 'Replay'}</button>
+        {phrases ? <button className="btn primary" disabled={!chosen} onClick={() => onConfirm(chosen)}><Check size={17}/>Confirm phrase</button>
+          : <button className="btn primary" onClick={onKeep}><Check size={17}/>Keep position</button>}
       </div>
     </div>
   </Modal>

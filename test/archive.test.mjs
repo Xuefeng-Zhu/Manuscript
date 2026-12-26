@@ -207,6 +207,29 @@ test('rejects invalid edit details', async () => {
   }
 })
 
+test('restores how notes follow the phrases of a take', async () => {
+  for (const follow of ['matched', 'confirmed', 'suggested', 'uncertain']) {
+    const book = edited()
+    const { b, notes } = book.versions[3]
+    b.segments[0].takeId = 'v4'
+    notes[1].follow = follow
+    const version = (await restoreBook(packBook(book))).versions[3]
+    assert.deepEqual(version.b.segments, b.segments)
+    assert.deepEqual(version.notes[1], notes[1])
+  }
+})
+
+test('rejects invalid note matches and take ids', async () => {
+  for (const follow of ['other', '', null, true, ['matched']]) {
+    const file = await tamper(h => { h.book.versions[3].notes[1].follow = follow }, edited())
+    await assert.rejects(restoreBook(file), /note match/, String(follow))
+  }
+  for (const takeId of ['', null, 4, {}, 'x'.repeat(201)]) {
+    const file = await tamper(h => { h.book.versions[3].b.segments[0].takeId = takeId }, edited())
+    await assert.rejects(restoreBook(file), /passage take/, String(takeId))
+  }
+})
+
 test('allows videos up to 128 MiB', async () => {
   const limit = 128 * 1024 ** 2
   // A size within the limit gets as far as the comparison with the file itself.

@@ -15,14 +15,24 @@ From source, use Node.js 22.14 or later and run `npm ci`, `npm run build`, then 
 3. Pause on the moment you want to discuss. Type a note or choose **Sign a note**. The camera records silent feedback for up to 30 seconds. You can also import a video of up to 24 MiB, which may contain audio. Wait for **Saved** before closing the tab.
 4. Drag the handles, pick a passage or set **Start** and **End** in seconds. Space toggles playback, the arrow buttons step by 1/30 second, **I** and **O** mark the selection and **L** toggles looping. Use **Preview selection** to check that both hands finish moving before the cut.
 5. Choose **Replace selection**. Use **Record take** for a silent retake of up to two minutes after a three-second countdown, or choose an existing clip. An optional label identifies the new passage. **Preview replacement** renders a complete video on this Mac. **Replay joins** shows the cut with context. Cancel to discard it or **Apply replacement** to save another version.
-6. Pins before the cut stay in place. Pins after it shift by the change in length. Pins inside the cut get an estimated position based on relative time, reopen and show **Check edit**. Play both versions, then choose **Keep position** or move the playhead and choose **Move here**. If another passage changes first, the comparison still reaches back to the last confirmed version. A note without a matching passage stays on the original for manual placement.
+6. In the preview, **Translate this take** optionally sends just the new take to Sign-Speak. Wait for the phrases before applying. Otherwise you can apply the edit locally. Pins before the cut stay in place. Pins after it shift by the change in length. Pins in the replacement reopen for review.
 7. Use **Undo edit**, **Redo edit** or **Version** to return to an earlier video and its own notes. **Download video** saves the current footage. Edits render as 30 fps H.264 MP4 with a maximum long edge of 1920 pixels. Each replacement re-encodes the video and stores a full copy. The local server uses a temporary directory for processing. Keep the source files and download backups.
+
+## Follow notes across a retake
+
+With translation enabled for a take, the editor shifts phrase timestamps by the insertion time. It compares old captions, typed feedback and the new English phrases in your browser. A local language model (`@ternlight/base`) loads from the app on demand. Signed feedback uses its source caption. The app does not translate the feedback video. Keep the old captions or translate the original when you first import it if you want that context.
+
+* **Matched to new take** means a clear match moved the pin to the start of a phrase. Use **Change phrase** to correct it. Matching is a navigation aid. Check the signing before resolving a note.
+* **Needs confirmation** means the location is provisional. Choose **Review match**, compare the recordings, pick the appropriate new phrase and choose **Confirm phrase**. For ambiguous questions, no answer is preselected. If none applies, leave the note pending or place the playhead manually and choose **Move here**. Confirmation and resolution are separate actions.
+* Without translation, **Check edit** compares a proportional estimate to the earlier recording. Choose **Keep position** or **Move here**. If another passage changes first, the comparison reaches back to the last confirmed version. A note without a corresponding passage stays on the original for manual placement.
+
+The matching model works on short English text. Even a confident match cannot verify handshape, expression or spatial reference. A translation with unusable timestamps can only identify the whole take. Replaying the same preview does not make another request. Retrying a failed request may use more credits.
 
 ## Compare recordings
 
 * **Compare** opens the two-player review. **Playback timing** beside Loop adjusts the lead-in and tail, or the range on each side. Defaults add up to 0.35 seconds before and 2 seconds after, adjusted for nearby cues, detected cuts and clip limits. Manual time ranges override these defaults for the selected group. **Back to editor** returns to the timeline.
 * **Add revision** imports a separate complete recording for comparison with the original. Only original-side notes are carried into that comparison. Notes on an edited version stay there. Use **Replace selection** when you want notes to follow a local change.
-* Automated alignment compares English words and can group or move captions. “Same” refers to normalized wording. Check facial expression, spatial reference, movement and timing yourself. Use **Edit pairing** or **E** to correct matches. The editor does not translate a new take automatically. A cut through a caption leaves the split fragments unlabeled as “Remaining footage”.
+* Automated alignment compares English words and can group or move captions. “Same” refers to normalized wording. Check facial expression, spatial reference, movement and timing yourself. Use **Edit pairing** or **E** to correct matches. A cut through a caption labels the split fragments “Remaining footage”.
 
 ## Preserve or share work
 

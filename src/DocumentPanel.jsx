@@ -6,22 +6,51 @@ import CheckEdit from './CheckEdit.jsx'
 import SignNote from './SignNote.jsx'
 import './documentPanel.css'
 
-function Note({ note, point, was, onCheck, onJump, onChange, onMove, onRemove }) {
+const FOLLOWS = ['matched', 'suggested', 'uncertain', 'confirmed']
+
+// Phrases a note can follow in the current take. Older notes have none.
+function followFor(draft, note) {
+  const current = note.side === 'b' && FOLLOWS.includes(note.follow) && draft.segments[note.anchor]
+  if (!current) return null
+  return {
+    text: current.text?.trim(),
+    uncertain: note.follow === 'uncertain',
+    pending: !!note.needsReview || note.follow === 'suggested' || note.follow === 'uncertain',
+    phrases: draft.segments.map((s, index) => ({ ...s, index }))
+      .filter(s => s.index === note.anchor || (current.takeId && s.takeId === current.takeId)),
+  }
+}
+
+function Follow({ follow, confirmed }) {
+  const { text, pending, uncertain } = follow
+  return <div className={'dp-follow' + (pending ? ' pending' : '')}>
+    <strong>{pending ? 'Needs confirmation' : <><Check size={13}/>{confirmed ? 'Phrase confirmed' : 'Matched to new take'}</>}</strong>
+    {uncertain ? <span>No clear match in the new take.</span>
+      : text && <span>{pending && 'Suggested: '}<q>{text}</q></span>}
+  </div>
+}
+
+function Note({ note, point, was, follow, onCheck, onJump, onChange, onMove, onRemove }) {
   const [draft, setDraft] = useState(null)
   const [removing, setRemoving] = useState(false)
   const unmapped = point == null
+  const pending = !!follow?.pending
+  // The follow tag can outlive its phrase, so check the note as well.
+  const unplaced = !!note.needsReview || note.follow === 'suggested' || note.follow === 'uncertain'
+  const blocked = unplaced && !note.resolved
+  const hint = unmapped ? 'Move this note first' : follow ? 'Review the match first' : 'Keep or move the position first'
   function save(e) {
     e.preventDefault()
     if (!draft.trim()) return
     onChange({ text: draft.trim() })
     setDraft(null)
   }
-  return <li className={'dp-note' + (note.resolved ? ' resolved' : '') + (note.needsReview ? ' check' : '')}>
+  return <li className={'dp-note' + (note.resolved ? ' resolved' : '') + (note.needsReview || pending ? ' check' : '')}>
     <div className="dp-line">
       {unmapped ? <span className="dp-flag">Original only</span>
         : <button className="dp-jump" aria-label={'Jump to ' + clock(point)} onClick={() => onJump(point)}><Play size={12}/>Jump to {clock(point)}</button>}
       {!unmapped && was != null && clock(was) !== clock(point) && <span className="dp-was">was {clock(was)}</span>}
-      {note.needsReview && !unmapped && onCheck && <button className="dp-flag edit" title="Compare before and after" onClick={onCheck}>Check edit</button>}
+      {note.needsReview && !unmapped && !follow && onCheck && <button className="dp-flag edit" title="Compare before and after" onClick={onCheck}>Check edit</button>}
       {note.resolved && <span className="dp-done"><Check size={13}/>Resolved</span>}
     </div>
     {draft != null ? <form onSubmit={save} onKeyDown={e => {
@@ -35,9 +64,11 @@ function Note({ note, point, was, onCheck, onJump, onChange, onMove, onRemove })
     </form> : note.url ? <video src={note.url} aria-label="Signed feedback" controls muted playsInline preload="metadata"/>
       : <p className="dp-text">{note.text}</p>}
     {unmapped && <p className="dp-hint">This moment is not in the current video.</p>}
-    {note.needsReview && !unmapped && <p className="dp-hint">Estimated position · adjust if needed</p>}
-    {(note.needsReview || unmapped) && <div className="dp-tools">
-      {note.needsReview && !unmapped && <button className="btn small" onClick={() => onChange({ needsReview: false })}><Check size={14}/>Keep position</button>}
+    {follow && !unmapped && <Follow follow={follow} confirmed={note.follow === 'confirmed'}/>}
+    {unplaced && !unmapped && !follow && <p className="dp-hint">Estimated position · adjust if needed</p>}
+    {(unplaced || unmapped || follow) && <div className="dp-tools">
+      {follow && !unmapped && <button className={'btn small' + (pending ? ' primary' : '')} onClick={onCheck}>{pending ? 'Review match' : 'Change phrase'}</button>}
+      {unplaced && !unmapped && !follow && <button className="btn small" onClick={() => onChange({ needsReview: false, follow: undefined })}><Check size={14}/>Keep position</button>}
       <button className="btn small" title="Pin this note to the current playhead" onClick={onMove}><MapPin size={14}/>Move here</button>
     </div>}
     {removing ? <div className="dp-confirm" role="group" aria-label="Confirm removal">
@@ -47,7 +78,9 @@ function Note({ note, point, was, onCheck, onJump, onChange, onMove, onRemove })
         <button className="btn small" onClick={onRemove}>Remove note</button>
       </div>
     </div> : draft == null && <div className="dp-tools">
-      <button className="dp-link" onClick={() => onChange({ resolved: !note.resolved })}>{note.resolved ? 'Reopen' : 'Resolve'}</button>
+      {blocked && <span className="dp-hint" id={'resolve-' + note.id}>{hint}</span>}
+      <button className="dp-link" disabled={blocked} title={blocked ? hint : undefined} aria-describedby={blocked ? 'resolve-' + note.id : undefined}
+        onClick={() => onChange({ resolved: !note.resolved })}>{note.resolved ? 'Reopen' : 'Resolve'}</button>
       {!note.url && <button className="icon" aria-label="Edit note" title="Edit note" onClick={() => setDraft(note.text ?? '')}><Pencil size={17}/></button>}
       <button className="icon" aria-label="Remove note" title="Remove note" onClick={() => setRemoving(true)}><Trash2 size={17}/></button>
     </div>}
@@ -85,10 +118,10 @@ export default function DocumentPanel({ book, time, start, end, onRange, onSeek,
   const draft = version.b || book.a
   const side = version.b ? 'b' : 'a'
   const notes = version.notes
-  const items = notes.map(note => ({ note, point: pointFor(book, note) ?? null, origin: originFor(book, note) }))
+  const items = notes.map(note => ({ note, point: pointFor(book, note) ?? null, origin: originFor(book, note), follow: followFor(draft, note) }))
     .sort((x, y) => (x.point ?? Infinity) === (y.point ?? Infinity) ? 0 : (x.point ?? Infinity) - (y.point ?? Infinity))
 
-  const checked = items.find(({ note, point, origin }) => note.id === checking && point != null && origin)
+  const checked = items.find(({ note, point, origin, follow }) => note.id === checking && point != null && (origin || follow))
 
   function here() {
     const at = Math.min(draft.duration, Math.max(0, time || 0))
@@ -117,7 +150,7 @@ export default function DocumentPanel({ book, time, start, end, onRange, onSeek,
     const place = here()
     onNotes(notes.map(n => {
       if (n.id !== id) return n
-      const { unmapped, ...rest } = n
+      const { unmapped, follow, ...rest } = n
       return { ...rest, ...place, needsReview: false }
     }))
   }
@@ -134,8 +167,8 @@ export default function DocumentPanel({ book, time, start, end, onRange, onSeek,
     {tab === 'passages' ? <Passages key={version.id} segments={draft.segments} {...{ time, start, end }}
       onPick={s => { onRange(s.start, s.end); onSeek(s.start) }}/> : <>
       {items.length ? <ul className="dp-list" key={version.id}>
-        {items.map(({ note, point, origin }) => <Note key={note.id} note={note} point={point} was={origin?.at} onJump={jump}
-          onCheck={!origin ? undefined : () => { onPause(); setChecking(note.id) }}
+        {items.map(({ note, point, origin, follow }) => <Note key={note.id} note={note} point={point} was={origin?.at} follow={follow} onJump={jump}
+          onCheck={!origin && !follow ? undefined : () => { onPause(); setChecking(note.id) }}
           onChange={details => change(note.id, details)} onMove={() => move(note.id)}
           onRemove={() => onNotes(notes.filter(n => n.id !== note.id))}/>)}
       </ul> : <p className="dp-list dp-empty">No notes yet. Pause on a moment to write or sign one.</p>}
@@ -153,7 +186,12 @@ export default function DocumentPanel({ book, time, start, end, onRange, onSeek,
     </>}
     {checked && <CheckEdit note={checked.note} before={checked.origin}
       after={{ draft, at: checked.point }} onClose={() => setChecking(null)}
-      onKeep={() => { change(checked.note.id, { needsReview: false }); setChecking(null) }}/>}
+      phrases={checked.follow?.phrases} initial={checked.follow?.uncertain ? null : checked.note.anchor}
+      onConfirm={phrase => {
+        change(checked.note.id, { follow: 'confirmed', needsReview: false, at: phrase.start, anchor: phrase.index })
+        setChecking(null)
+      }}
+      onKeep={() => { change(checked.note.id, { needsReview: false, follow: undefined }); setChecking(null) }}/>}
     {signing && <SignNote onClose={() => setSigning(null)} onSave={blob => {
       add({ blob, url: URL.createObjectURL(blob) }, signing)
       setSigning(null)
