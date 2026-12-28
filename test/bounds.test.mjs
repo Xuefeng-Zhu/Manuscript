@@ -1,6 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buffered } from '../src/bounds.mjs'
+import { buffered, reviewEnd } from '../src/bounds.mjs'
+
+test('pauses before a review cut and holds the last frame inside the signed phrase', () => {
+  for (const [start, end, duration] of [[25, 44, 49], [3, 15, 42]]) {
+    const { pauseAt, holdAt } = reviewEnd(start, end, duration)
+    assert.ok(pauseAt + 1 / 30 < end)
+    assert.equal(holdAt, end - 1 / 30)
+    assert.ok(pauseAt < holdAt)
+  }
+})
+
+test('review holds stay inside very short phrases and respect the end of the file', () => {
+  const { pauseAt, holdAt } = reviewEnd(2, 2.02, 4)
+  assert.ok(2 < pauseAt && pauseAt < holdAt && holdAt < 2.02)
+  assert.deepEqual(reviewEnd(3, 4.5, 4), { pauseAt: 4, holdAt: 4 })
+})
 
 const padding = { before: 0.35, after: 2 }
 const draft = (duration, ...times) => ({ duration, src: '', segments: times.map(([start, end]) => ({ start, end, text: 'Hi' })) })

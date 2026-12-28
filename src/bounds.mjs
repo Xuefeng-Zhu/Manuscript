@@ -7,6 +7,18 @@ const shortest = 0.05
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 
+// A browser may display the next shot before the animation callback sees its
+// timestamp. Pause just ahead of an internal cut, then seek inside the last frame.
+export function reviewEnd(start, end, duration) {
+  const stop = Math.min(end, duration)
+  if (stop >= duration) return { pauseAt: duration, holdAt: duration }
+  const span = Math.max(0, stop - start)
+  return {
+    pauseAt: stop - Math.min(2 / 30, span / 3),
+    holdAt: stop - Math.min(1 / 30, span / 4),
+  }
+}
+
 function amount(padding, key) {
   const value = padding?.[key] ?? defaults[key]
   return Number.isFinite(value) ? clamp(value, 0, 3) : defaults[key]

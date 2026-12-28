@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Check, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { Modal } from './Modal.jsx'
 import { time as clock, range } from './review.mjs'
+import { reviewEnd } from './bounds.mjs'
 
 const LEAD = 1
 const TAIL = 1.5
@@ -43,7 +44,7 @@ export default function CheckEdit({ note, before, after: estimate, phrases, init
     const old = paired ? { ...before, end: cues[0].end } : before
     const revised = paired ? { ...after, end: chosen?.end ?? cues[1].end } : after
     const clips = [[left.current, old], [right.current, revised]].filter(([, side]) => side).map(([el, { at, end = 0, draft }]) =>
-      ({ el, start: at - lead, stop: Math.min(draft.duration, end > at ? end : at + TAIL), done: false }))
+      ({ el, start: at - lead, ...reviewEnd(at - lead, end > at ? end : at + TAIL, draft.duration), done: false }))
     const each = test => clips.every(({ el }) => test(el))
     clips.forEach(({ el }) => el.pause())
     let phase = 'load'
@@ -58,12 +59,9 @@ export default function CheckEdit({ note, before, after: estimate, phrases, init
         phase = 'play'
       } else if (phase === 'play') {
         for (const clip of clips) {
-          if (clip.done || (!clip.el.ended && clip.el.currentTime < clip.stop)) continue
+          if (clip.done || clip.el.seeking || (!clip.el.ended && clip.el.currentTime < clip.pauseAt)) continue
           clip.el.pause()
-          // Decoding may cross a cut between frames. Leave the last frame inside the phrase visible.
-          if (clip.el.currentTime >= clip.stop && clip.stop < clip.el.duration) {
-            clip.el.currentTime = Math.max(clip.start, clip.stop - 1 / 30)
-          }
+          if (clip.holdAt < clip.el.duration) clip.el.currentTime = clip.holdAt
           clip.done = true
         }
         if (clips.every(clip => clip.done)) return
@@ -74,7 +72,7 @@ export default function CheckEdit({ note, before, after: estimate, phrases, init
         }
         const [x, y] = clips
         if (y && !x.done && !y.done && each(el => !el.seeking)) {
-          const target = y.start + x.el.currentTime - x.start
+          const target = Math.min(y.holdAt, y.start + x.el.currentTime - x.start)
           if (Math.abs(y.el.currentTime - target) > DRIFT) y.el.currentTime = target
         }
       }
