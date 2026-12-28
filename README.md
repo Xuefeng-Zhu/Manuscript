@@ -73,3 +73,18 @@ node scripts/reviewer/smoke.mjs "$HOME/Manuscript-review" --render
 ```
 
 The packager includes a bundled loopback server, production assets, licenses, ASL-CREDITS.md and START-HERE.md. Check the output before sharing. Reviewers need Node and FFmpeg but no package install. The review server ignores .env files and disables translation unless explicitly started with `--live` and an authorized reviewer key in the environment.
+
+## Hosted judging build
+
+The Fly deployment has a separate target. Run the following from a clean checkout with installed dependencies, Node and FFmpeg. Inspect the new folder before deploying. Only this isolated build folder belongs in the remote Docker context.
+
+```sh
+npm run build -- --mode hosted
+node scripts/reviewer/package.mjs "$PWD" "$HOME/Manuscript-fly" "$(git rev-parse --short HEAD)" --hosted
+```
+
+The hosted server expects the fixed HTTPS origin in `scripts/fly/serve.mjs`. The practice swap downloads a pre-rendered FFmpeg edit with reference captions. Review and note relocation run in the browser. Personal previews instead upload the draft and take after consent. Temporary files are removed after each job. Edits accept up to 90 seconds, 1080p and 32 MiB per video, including the output. One edit can run at a time, with six attempts per minute per process.
+
+Live translation requires both `SIGN_SPEAK_API_KEY` and a separate random 32-character lowercase hex `MANUSCRIPT_ACCESS_CODE` in Fly Secrets. Share the access code privately only with authorized reviewers. It unlocks provider usage. Hosted translation accepts one job at a time and two attempts per minute per process. These counters reset on restart. Keep a separate provider credit limit. No credentials are needed to try the sample or edit with your own captions.
+
+Use a single shared 1 GB Machine with auto-stop and auto-start, zero minimum running Machines, shared IPv4 and no volume. Build with `npm run build` again before using the local preview.

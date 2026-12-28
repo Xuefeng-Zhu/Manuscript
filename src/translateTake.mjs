@@ -1,4 +1,5 @@
 import { recognitionSegments } from './captions.mjs'
+import { hosted } from './hosted.mjs'
 
 const types = { mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' }
 const maxBytes = 32 * 1024 ** 2
@@ -43,14 +44,15 @@ function normalize(body, duration) {
   return { segments: [{ start: 0, end: duration, text }], timed: false, ...extra }
 }
 
-export async function translateTake(blob, duration, signal) {
+export async function translateTake(blob, duration, signal, access = '') {
   const blocked = blockedReason(blob, duration)
   if (blocked) throw new Error(blocked)
   const limit = AbortSignal.timeout(timeout)
   try {
     const response = await fetch('/api/recognize', {
       method: 'POST', body: blob, signal: AbortSignal.any([signal, limit]),
-      headers: { 'Content-Type': videoType(blob), 'X-ASL-Consent': 'yes' },
+      headers: { 'Content-Type': videoType(blob), 'X-ASL-Consent': 'yes',
+        ...(hosted && { 'x-manuscript-access': access.trim() }) },
     })
     const body = await response.json().catch(err => {
       if (signal.aborted || limit.aborted) throw err

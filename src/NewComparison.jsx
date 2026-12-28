@@ -3,6 +3,7 @@ import { Captions, Film, X } from 'lucide-react'
 import { Modal } from './Modal.jsx'
 import { names } from './review.mjs'
 import { parseCaptions, recognitionSegments } from './captions.mjs'
+import { hosted, validAccess } from './hosted.mjs'
 import OriginalRecorder from './OriginalRecorder.jsx'
 import './import.css'
 
@@ -62,10 +63,11 @@ function videoDuration(src, signal, limit) {
   })
 }
 
-async function translate(file, signal) {
+async function translate(file, signal, access) {
   const response = await fetch('/api/recognize', {
     method: 'POST', body: file, signal,
-    headers: { 'Content-Type': videoType(file), 'X-ASL-Consent': 'yes' },
+    headers: { 'Content-Type': videoType(file), 'X-ASL-Consent': 'yes',
+      ...(hosted && { 'x-manuscript-access': access.trim() }) },
   })
   const result = await response.json()
   if (!response.ok || result.error) throw new Error(result.error || 'Sign-Speak could not translate this video.')
@@ -99,6 +101,7 @@ export default function NewComparison({ current, onClose, onReady }) {
   const [mode, setMode] = useState('local')
   const [live, setLive] = useState(null)
   const [consent, setConsent] = useState(false)
+  const [access, setAccess] = useState('')
   const [progress, setProgress] = useState('')
   const [error, setError] = useState('')
   const [recording, setRecording] = useState(false)
@@ -121,7 +124,7 @@ export default function NewComparison({ current, onClose, onReady }) {
   const complete = !!files[sides[0]].video && sides.every(side => files[side].video || !files[side].captions)
   const missing = chosen.filter(side => !files[side].captions && !files[side].translation)
   const cloud = mode === 'cloud' && missing.length > 0
-  const ready = complete && !recording && (!cloud || (live && consent))
+  const ready = complete && !recording && (!cloud || (live && consent && (!hosted || validAccess(access))))
 
   function close() {
     request.current?.abort()
@@ -171,7 +174,7 @@ export default function NewComparison({ current, onClose, onReady }) {
       for (side of cloud ? missing : []) {
         setProgress('Translating ' + names[side].toLowerCase() + '…')
         const { video } = files[side]
-        const result = await translate(video, signal)
+        const result = await translate(video, signal, access)
         signal.throwIfAborted()
         const translation = recognitionSegments(result, project[side].duration)
         project[side].segments = translation
@@ -201,7 +204,7 @@ export default function NewComparison({ current, onClose, onReady }) {
             <input className="field" name="projectTitle" maxLength={maxTitle} disabled={!!progress} placeholder="Use original filename" />
           </label>
         )}
-        <p className="muted">MP4, WebM or MOV, up to {cloud ? '90 seconds and 32 MiB each to translate, or 10 minutes and 128 MiB with captions' : '10 minutes and 128 MiB each'}.</p>
+        <p className="muted">MP4, WebM or MOV, up to {cloud ? '90 seconds and 32 MiB each to translate, or 10 minutes and 128 MiB with captions' : '10 minutes and 128 MiB each'}.{hosted && ' To edit a video here, keep it within 90 seconds, 32 MiB and 1080p.'}</p>
         <fieldset className="import-source" disabled={!!progress}>
           <legend>{names[sides[0]]} <small>Required</small></legend>
           <Picker side={sides[0]} file={files[sides[0]].video} disabled={recording} onChange={choose} />
@@ -225,7 +228,7 @@ export default function NewComparison({ current, onClose, onReady }) {
             <label className="import-check">
               <input type="radio" name="mode" checked={mode === 'local'}
                 onChange={() => { setMode('local'); setConsent(false); setError('') }} />
-              <span>Review as one passage <small>Stays on this device</small></span>
+              <span>Review as one passage <small>{hosted ? 'Creating the project uploads nothing' : 'Stays on this device'}</small></span>
             </label>
             <label className="import-check">
               <input type="radio" name="mode" checked={mode === 'cloud'} disabled={!live}
@@ -234,12 +237,16 @@ export default function NewComparison({ current, onClose, onReady }) {
             </label>
           </fieldset>
         )}
+        {hosted && complete && cloud && live && <label className="import-title">Reviewer access code
+          <input className="field" type="password" placeholder="32-character code" required autoComplete="off" spellCheck={false} disabled={!!progress}
+            value={access} onChange={e => setAccess(e.target.value)} />
+        </label>}
         {progress ? <p role="status">{progress}</p> : complete && cloud && live ? (
           <label className="import-check import-consent">
             <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />
             <span>I have permission to send {missing.map(side => names[side]).join(' and ')} to Sign-Speak for translation, including any audio.
               This uses credits. Sign-Speak may retain the video or use it for training.
-              Without timestamps, the full clip becomes one passage. Add VTT or SRT to keep a video local.</span>
+              Without timestamps, the full clip becomes one passage. {hosted ? 'The video passes through the Manuscript server. Add VTT or SRT to skip translation.' : 'Add VTT or SRT to keep a video local.'}</span>
           </label>
         ) : <p className="muted">
           {files.b.captions && !files.b.video ? 'Choose a revision video to go with its captions.' :

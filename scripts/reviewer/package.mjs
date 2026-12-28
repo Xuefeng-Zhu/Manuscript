@@ -1,10 +1,13 @@
+import { createHash } from 'node:crypto'
 import { readFile, writeFile, lstat, mkdir, readdir, chmod } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isAbsolute, extname, resolve, dirname, join } from 'node:path'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 
-const [, , src, dest, version] = process.argv
+const [, , src, dest, version, mode] = process.argv
+assert.ok(!mode || mode === '--hosted')
+const hosted = mode === '--hosted'
 assert.ok([src,dest].every(p => p && isAbsolute(p)) && /^[a-f0-9]{7,40}$/.test(version || ''),
   'Usage: node package.mjs /absolute/clean/build /absolute/new/folder <commit-id>')
 const tools = dirname(fileURLToPath(import.meta.url))
@@ -50,7 +53,9 @@ for (const path of ['index.html','mark.svg','practice/original.mp4','practice/re
 for (const ext of ['.js','.css','.woff2','.wasm']) assert.ok(files.some(([n])=>n.endsWith(ext)), 'Missing '+ext)
 const landing = files.find(([n])=>n==='index.html')[2].toString()
 for (const [,file] of landing.matchAll(/(?:src|href)="\/([^"]+)"/g)) assert.ok(files.some(([n])=>n===file),'Missing referenced entry '+file)
-const notices = ['Manuscript '+version+'\nThird-party notices\n\nNode.js, FFmpeg and ffprobe are provided by the reviewer. They are separate installations.']
+const notices = ['Manuscript '+version+'\nThird-party notices\n\n'+(hosted ?
+  'Node.js and FFmpeg run on the Manuscript server.' :
+  'Node.js, FFmpeg and ffprobe are provided by the reviewer. They are separate installations.')]
 for (const name of ['@fontsource-variable/plus-jakarta-sans','@ternlight/base','lucide-react','react','react-dom','scheduler','vite','rolldown']) {
   const dir = join(modules,name)
   const meta = JSON.parse(await readFile(join(dir,'package.json'),'utf8'))
@@ -59,10 +64,29 @@ for (const name of ['@fontsource-variable/plus-jakarta-sans','@ternlight/base','
   if (name === 'rolldown') notices.push('Rolldown acknowledgements\n'+await readFile(join(dir,'THIRD-PARTY-LICENSE'),'utf8'))
 }
 const { rolldown } = await import(pathToFileURL(join(modules,'rolldown/dist/index.mjs')).href)
+const entryFile = hosted ? join(tools,'../fly/serve.mjs') : join(tools,'serve.mjs')
+const webUI = files.some(([name,,bytes]) => name.endsWith('.js') && bytes.includes('/api/practice/splice'))
+assert.equal(webUI, hosted, 'Rebuild for the matching target. For Fly, use npm run build -- --mode hosted.')
+if (hosted) {
+  for (const [name, expected] of Object.entries({
+    'practice/original.mp4':'94c47c09241e502bd23d87c2d6153b0a9fa4bd51853cef7016767e495614e16a',
+    'practice/retake.mp4':'2efad8a3cbea43ba334aba260108891cc5760671edca0c8edc37b11c871c79c3'
+  })) {
+    assert.equal(createHash('sha256').update(files.find(([file]) => file === name)[2]).digest('hex'),expected,
+      'Check ASL rights before changing hosted practice footage.')
+  }
+  const { renderPractice } = await import(join(source,'server/splice.mjs'))
+  const { practiceRange } = await import(join(source,'src/practice.mjs'))
+  const result = await renderPractice(join(dist,'practice'), practiceRange)
+  assert.deepEqual([result.start,result.end,result.takeSeconds,result.seconds],[3,44,34,42])
+  files.push(['practice/revision.mp4','video/mp4',result.video])
+  files.push(['ASL-CREDITS.md','text/plain; charset=utf-8',await readFile(join(source,'ASL-CREDITS.md'))])
+  files.push(['THIRD-PARTY-NOTICES.txt','text/plain; charset=utf-8',Buffer.from(notices.join('\n\n--------------------\n\n'))])
+}
 const build = await rolldown({
-  input:join(tools,'serve.mjs'), platform:'node',
+  input:entryFile, platform:'node',
   plugins:[{name:'manuscript-build',transform(code,id){
-    if (id === join(tools,'serve.mjs')) return code.replace('__VERSION__',JSON.stringify(version)).replace('__ASSETS__',JSON.stringify(files.map(([name,type])=>[name,type])))
+    if (id === entryFile) return code.replace('__VERSION__',JSON.stringify(version)).replace('__ASSETS__',JSON.stringify(files.map(([name,type])=>[name,type])))
   },resolveId(id){
     if (/^manuscript\/(splice|api|signspeak)$/.test(id)) return join(source,'server',id.slice(11)+'.mjs')
   }}],
@@ -80,6 +104,11 @@ await mkdir(target)
 for (const dir of ['app','app/assets','app/practice']) await mkdir(join(target,dir))
 for (const [item,,bytes] of files) await writeFile(join(target,'app',item),bytes)
 await writeFile(join(target,'launch.mjs'),entry.code+'\n')
+if (hosted) {
+  for (const file of ['Dockerfile','fly.toml']) await writeFile(join(target,file),await readFile(join(tools,'../fly',file)))
+  console.log('Prepared isolated Fly context for Manuscript '+version)
+  process.exit(0)
+}
 await writeFile(join(target,'THIRD-PARTY-NOTICES.txt'),notices.join('\n\n--------------------\n\n')+'\n')
 for(const name of ['Open Manuscript.command','start.sh']){
   await writeFile(join(target,name),await readFile(join(tools,name)))

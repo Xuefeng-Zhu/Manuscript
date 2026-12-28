@@ -1,0 +1,23 @@
+app = "manuscript-asl"
+primary_region = "iad"
+kill_signal = "SIGTERM"
+kill_timeout = "10s"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [http_service.http_options]
+    idle_timeout = 300
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 20
+    hard_limit = 32
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"

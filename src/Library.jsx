@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { ArrowRight, Download, Film, HardDrive, MessageSquare, Pencil, Play, Plus, Search, Trash2, Upload, Video } from 'lucide-react'
 import { Modal } from './Modal.jsx'
+import { hosted } from './hosted.mjs'
 import './library.css'
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -113,7 +114,9 @@ export default function Library({ books = [], loading, error, onNew, onPractice,
                 <button className="btn small" onClick={() => setQuery('')}>Clear search</button></div>}
         </section>}
         <footer className="lib-foot">
-          <p className="muted"><HardDrive size={17}/>Projects are stored only in this browser. Backups include your videos.</p>
+          <p className="muted"><HardDrive size={17}/>{hosted
+            ? 'Projects are saved in this browser. Edit previews and translations send video to a server, only after you agree. Backups include your videos.'
+            : 'Projects are stored only in this browser. Backups include your videos.'}</p>
           {((filled && onSample) || onWhole) && <div className="lib-links">
             {filled && onSample && <button className="btn small ghost" onClick={onSample}><Play size={15}/>Comparison example</button>}
             {onWhole && <button className="btn small ghost" onClick={onWhole}>Full-length example</button>}

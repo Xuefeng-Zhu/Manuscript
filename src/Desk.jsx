@@ -4,6 +4,7 @@ import {
 } from 'lucide-react'
 import { pointFor } from './splice.mjs'
 import { isPractice, practiceRange } from './practice.mjs'
+import { hosted } from './hosted.mjs'
 import Filmstrip from './Filmstrip.jsx'
 import DocumentPanel from './DocumentPanel.jsx'
 import Retake from './Retake.jsx'
@@ -99,7 +100,7 @@ function Guide({ version, ready, onSwap, onReset }) {
       : 'Use Resolve when the feedback is addressed. Compare both versions or undo the edit.'
   return <section className="desk-guide" aria-label="Practice guide">
     <div>
-      <small>ASL practice · 2M-Flores-ASL · reference captions · CC BY-SA 4.0</small>
+      <small>ASL practice · 2M-Flores-ASL · reference captions · CC BY-SA 4.0{hosted && <> · pre-rendered sample · <a href="/ASL-CREDITS.md" target="_blank" rel="noopener noreferrer">Credits</a></>}</small>
       <p role="status">{step}</p>
     </div>
     {!version.b && <button className="btn primary" onClick={ready ? onSwap : onReset}>

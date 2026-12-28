@@ -4,6 +4,7 @@ import { Modal } from './Modal.jsx'
 import { prepareMeaning } from './meaning.mjs'
 import { blockedReason, translateTake, translationStatus } from './translateTake.mjs'
 import { practiceTake } from './practice.mjs'
+import { hosted, validAccess } from './hosted.mjs'
 import './retake.css'
 
 const noTranslation = { stage: '', recognition: null, error: '' }
@@ -16,11 +17,15 @@ function prepareNotes(signal) {
   })
 }
 
-const MAX_BYTES = 128 * 1024 * 1024
-const LIMIT = 120
+const MAX_MIB = hosted ? 32 : 128
+const MAX_BYTES = MAX_MIB * 1024 * 1024
+const HOSTED_SECONDS = 90
+// Hosted recordings stop early and use a lower bitrate to stay within the server's limits.
+const LIMIT = hosted ? HOSTED_SECONDS - 1 : 120
+const BITRATE = hosted ? 2_500_000 : 5_000_000
 const COUNTDOWN = 3
 const cameraPhases = ['opening', 'ready', 'countdown', 'recording', 'finishing']
-const tooLarge = 'That take is over 128 MiB. Use a shorter or smaller video.'
+const tooLarge = `That take is over ${MAX_MIB} MiB. Use a shorter or smaller video.`
 const unplayable = 'This browser couldn’t play that video. Try another file or record a take.'
 
 const seconds = value => value.toFixed(2) + ' s'
@@ -58,6 +63,8 @@ export default function Retake({ draft, start, end, practice = false, onApply, o
   const job = useRef(null)
   const [available, setAvailable] = useState(null)
   const [translation, setTranslation] = useState(noTranslation)
+  const [editConsent, setEditConsent] = useState(false)
+  const [access, setAccess] = useState('')
 
   useEffect(() => {
     if (practice) return
@@ -81,12 +88,12 @@ export default function Retake({ draft, start, end, practice = false, onApply, o
   async function translate() {
     if (practice || finished.current || phase !== 'result' || !playable || !available || job.current || translation.recognition) return
     const { takeDuration } = result
-    if (blockedReason(take.blob, takeDuration)) return
+    if (blockedReason(take.blob, takeDuration) || (hosted && !validAccess(access))) return
     const controller = new AbortController()
     job.current = controller
     setTranslation({ stage: 'sending', recognition: null, error: '' })
     try {
-      const recognition = await translateTake(take.blob, takeDuration, controller.signal)
+      const recognition = await translateTake(take.blob, takeDuration, controller.signal, access)
       if (job.current !== controller) return
       setTranslation({ stage: 'matching', recognition, error: '' })
       await prepareNotes(controller.signal)
@@ -134,6 +141,7 @@ export default function Retake({ draft, start, end, practice = false, onApply, o
     discardOutput()
     clearTranslation()
     if (live.current) live.current.srcObject = null
+    setEditConsent(false)
     setTake(null)
     setPlayable(false)
     setResult(null)
@@ -158,6 +166,20 @@ export default function Retake({ draft, start, end, practice = false, onApply, o
     active.current = next
     setTake(next)
     setPhase('take')
+  }
+
+  function checkTake(video) {
+    if (!video.videoWidth) return reset(unplayable)
+    if (hosted) {
+      const { duration, videoWidth: width, videoHeight: height } = video
+      if (Math.max(width, height) > 1920 || Math.min(width, height) > 1080) return reset('That take is larger than 1080p. Choose a smaller video.')
+      // Recorded WebM can report an infinite duration, which the server checks instead.
+      if (Number.isFinite(duration)) {
+        if (duration > HOSTED_SECONDS) return reset('That take is over 90 seconds. Use a shorter video.')
+        if (draft.duration - (end - start) + duration > HOSTED_SECONDS) return reset('The edited video would be over 90 seconds. Use a shorter take.')
+      }
+    }
+    setPlayable(true)
   }
 
   async function enableCamera() {
@@ -218,7 +240,7 @@ export default function Retake({ draft, start, end, practice = false, onApply, o
       if (active.current === session) reset('Recording failed. Try again or choose a video.')
     }
     try {
-      const recorder = new MediaRecorder(session.stream, { videoBitsPerSecond: 5_000_000 })
+      const recorder = new MediaRecorder(session.stream, { videoBitsPerSecond: BITRATE })
       session.recorder = recorder
       const chunks = []
       let size = 0
@@ -245,6 +267,7 @@ export default function Retake({ draft, start, end, practice = false, onApply, o
 
   function backToTake(message = '') {
     discardOutput()
+    setEditConsent(false)
     setResult(null)
     setPhase(practice ? 'failed' : 'take')
     setError(message)
@@ -259,10 +282,12 @@ export default function Retake({ draft, start, end, practice = false, onApply, o
     prepareMeaning()
     let clip
     try {
-      const response = await fetch('/practice/retake.mp4', { signal: controller.signal })
-      // A missing file can come back as the app's own page.
-      if (!response.ok || /^text\//.test(response.headers.get('content-type') ?? '')) throw new Error()
-      clip = await response.blob()
+      if (!hosted) {
+        const response = await fetch('/practice/retake.mp4', { signal: controller.signal })
+        // A missing file can come back as the app's own page.
+        if (!response.ok || /^text\//.test(response.headers.get('content-type') ?? '')) throw new Error()
+        clip = await response.blob()
+      }
       const recognition = await practiceTake()
       if (request.current !== controller) return
       setTranslation({ stage: '', recognition, error: '' })
@@ -275,14 +300,17 @@ export default function Retake({ draft, start, end, practice = false, onApply, o
   }
 
   async function render(clip) {
-    if (!clip || request.current) return
-    if (draft.blob.size > MAX_BYTES) return backToTake('The current video is over the 128 MiB editing limit.')
+    const prepared = hosted && practice
+    if ((!clip && !prepared) || request.current) return
+    if (hosted && !practice && !editConsent) return
+    if (!prepared && draft.blob.size > MAX_BYTES) return backToTake(`The current video is over the ${MAX_MIB} MiB editing limit.`)
+    if (hosted && !practice && draft.duration > HOSTED_SECONDS) return backToTake('The current video is over the 90 second editing limit.')
     const controller = new AbortController()
     request.current = controller
     setError('')
     setPhase('rendering')
     try {
-      const response = await fetch('/api/splice', {
+      const response = prepared ? await fetch('/api/practice/splice', { signal: controller.signal }) : await fetch('/api/splice', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/octet-stream',
@@ -290,6 +318,7 @@ export default function Retake({ draft, start, end, practice = false, onApply, o
           'x-source-bytes': String(draft.blob.size),
           'x-cut-start': start.toFixed(6),
           'x-cut-end': end.toFixed(6),
+          ...(hosted && { 'x-edit-consent': 'yes' }),
         },
         body: new Blob([draft.blob, clip]),
         signal: controller.signal,
@@ -313,7 +342,9 @@ export default function Retake({ draft, start, end, practice = false, onApply, o
       setPhase('result')
     } catch (err) {
       if (request.current !== controller) return
-      backToTake(err instanceof TypeError ? 'Couldn’t reach the local editor. Check that it’s running and try again.' : err.message)
+      backToTake(err instanceof TypeError ? hosted
+        ? 'Couldn’t reach the Manuscript server. Check your connection and try again.'
+        : 'Couldn’t reach the local editor. Check that it’s running and try again.' : err.message)
     }
   }
 
@@ -384,15 +415,15 @@ export default function Retake({ draft, start, end, practice = false, onApply, o
                   }} />
               </label>
             </div>
-            <small>MP4, WebM or MOV · up to 128 MiB</small>
+            <small>MP4, WebM or MOV · up to {MAX_MIB} MiB{hosted && ', 90 seconds and 1080p. The current and edited videos have the same limits.'}</small>
           </div>}
           <video ref={live} hidden={!camera} muted playsInline autoPlay aria-label="Live camera preview"
             onPlaying={() => setPhase(now => now === 'opening' ? 'ready' : now)} />
           {phase === 'countdown' && <div className="retake-count" role="status">{count}</div>}
           {take && !result && <video key={take.url} src={take.url} controls muted playsInline preload="auto" aria-label="Replacement take"
-            onLoadedData={event => event.currentTarget.videoWidth ? setPlayable(true) : reset(unplayable)}
+            onLoadedData={event => checkTake(event.currentTarget)}
             onError={() => reset(unplayable)} />}
-          {rendering && <div className="retake-busy" role="status">Building preview…</div>}
+          {rendering && <div className="retake-busy" role="status">{hosted && practice ? 'Loading the sample edit…' : 'Building preview…'}</div>}
           {result && <video key={result.src} ref={player} src={result.src} controls playsInline preload="auto" aria-label="Edited video preview"
             onLoadedData={() => { setPlayable(true); playJoins() }} onTimeUpdate={followJoins}
             onSeeking={event => {
@@ -412,9 +443,14 @@ export default function Retake({ draft, start, end, practice = false, onApply, o
             : take.uploaded ? 'Audio from this video may not be kept. Check the sound in the preview.'
               : 'This take has no sound. The replaced section may be silent.'}</p>
         </>}
+        {hosted && !practice && phase === 'take' && <label className="retake-edit-consent">
+          <input type="checkbox" checked={editConsent} onChange={event => setEditConsent(event.target.checked)} />
+          <span>I agree to send the entire current draft and this take, including any audio, to the Manuscript server to build this preview.
+            They are processed temporarily and deleted after the job.</span>
+        </label>}
         {practice && phase === 'result' && <section className="retake-translate retake-reference" aria-label="Reference captions">
           <div><strong>Reference captions</strong>
-            <small>Adapted from 2M-Flores-ASL. No live translation or upload.</small></div>
+            <small>{hosted && 'Pre-rendered sample. '}Adapted from 2M-Flores-ASL. No live translation or upload.</small></div>
           <ol tabIndex={0} aria-label="Reference phrases">
             {phrases.map((phrase, i) => <li key={i}>{phrase.text}</li>)}
           </ol>
@@ -428,13 +464,17 @@ export default function Retake({ draft, start, end, practice = false, onApply, o
                 : phrases.length ? <strong>{phrases.length} translated {phrases.length === 1 ? 'phrase' : 'phrases'}</strong>
                   : blocked ? <small id="retake-consent">{blocked}</small>
                     : <div id="retake-consent"><strong>Optional Sign-Speak translation</strong>
-                      <small>Only this take and its audio go to Sign-Speak. Notes stay here. Translation uses credits and Sign-Speak may retain a copy. Click to confirm you have permission.</small></div>}</div>
+                      <small>Only this take and its audio go to Sign-Speak. Notes stay here. Translation uses credits and Sign-Speak may retain a copy. {hosted && 'The take passes through the Manuscript server. '}Click to confirm you have permission.</small></div>}</div>
             {translating
               ? <button className="btn small" onClick={stopTranslation}>{translation.stage === 'sending' ? 'Cancel translation' : 'Skip'}</button>
               : !phrases.length && <button className="btn small" aria-describedby="retake-consent"
-                disabled={!available || !!blocked || !playable} onClick={event => { if (event.detail < 2) translate() }}>
+                disabled={!available || !!blocked || !playable || (hosted && !validAccess(access))} onClick={event => { if (event.detail < 2) translate() }}>
                 <Languages size={15} />{translation.error ? 'Try again' : 'Translate this take'}</button>}
           </div>
+          {hosted && available && !blocked && !phrases.length && <label className="retake-label"><span>Reviewer access code</span>
+            <input className="field" type="password" placeholder="32-character code" required autoComplete="off" spellCheck={false} disabled={translating}
+              value={access} onChange={event => setAccess(event.target.value)} />
+          </label>}
           {phrases.length > 0 && <ol tabIndex={0} aria-label="Translated phrases">
             {phrases.map((phrase, i) => <li key={i}>{phrase.text}</li>)}
           </ol>}
@@ -453,7 +493,7 @@ export default function Retake({ draft, start, end, practice = false, onApply, o
           {(recording || phase === 'finishing') && <button className="btn primary" disabled={!recording} onClick={stop}><Square size={14} fill="currentColor" />Stop</button>}
           {phase === 'take' && <>
             <button className="btn" onClick={take.uploaded ? () => reset() : enableCamera}><RotateCcw size={16} />{take.uploaded ? 'Choose again' : 'Retake'}</button>
-            <button className="btn primary" disabled={!playable} onClick={() => render(take.blob)}><Play size={16} />Preview replacement</button>
+            <button className="btn primary" disabled={!playable || (hosted && !editConsent)} onClick={() => render(take.blob)}><Play size={16} />Preview replacement</button>
           </>}
           {phase === 'failed' && <button className="btn primary" onClick={startPractice}><RotateCcw size={16} />Try again</button>}
           {rendering && !practice && <button className="btn" onClick={() => backToTake()}><ArrowLeft size={16} />Back</button>}

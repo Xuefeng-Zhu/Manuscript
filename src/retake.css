@@ -20,6 +20,8 @@
 .retake-file input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .retake-label {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 14px}
 .retake-audio {display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+.retake-edit-consent {display:flex;align-items:flex-start;gap:9px;padding:12px;border:1px solid var(--line);border-radius:8px;font-size:13px;line-height:1.45;cursor:pointer}
+.retake-edit-consent input {flex:none;width:16px;height:16px;margin:2px 0 0;accent-color:var(--lime)}
 .retake-translate {display:grid;gap:8px;font-size:13px}
 .retake-translate-row {display:flex;align-items:center;justify-content:space-between;gap:8px 14px}
 .retake-translate small {display:block;line-height:1.45}

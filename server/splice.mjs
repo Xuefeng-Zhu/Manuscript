@@ -1,5 +1,6 @@
+import { trustedOrigin } from './access.mjs';
 import { execFile } from 'node:child_process';
-import { mkdtemp, open, readFile, rm, stat } from 'node:fs/promises';
+import { copyFile, writeFile, mkdtemp, open, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -9,7 +10,6 @@ const maxEdge = 1920;
 const fps = 30;
 const sampleRate = 48_000;
 const samplesPerFrame = sampleRate / fps;
-const localPeers = ['127.0.0.1', '::ffff:127.0.0.1', '::1'];
 const toolPath = [process.env.PATH, '/opt/homebrew/bin'].filter(Boolean).join(':');
 
 class InvalidRequest extends Error {
@@ -26,7 +26,12 @@ function json(res, status, body) {
 }
 
 // Settles only once the child has exited, so its files can be removed safely.
-function run(command, args, { cwd, signal, timeout }) {
+function run(command, args, { cwd, signal, timeout, hosted }) {
+  if (hosted) {
+    timeout = Math.min(timeout, 120_000);
+    args = ['-max_alloc', '67108864', ...(command === 'ffmpeg'
+      ? ['-cpucount', '1', '-filter_threads', '1', '-filter_complex_threads', '1'] : []), ...args];
+  }
   return new Promise((resolve, reject) => {
     let result;
     let closed = false;
@@ -47,13 +52,16 @@ function run(command, args, { cwd, signal, timeout }) {
   });
 }
 
-function readHeaders(headers) {
+function readHeaders(headers, hosted) {
   const type = headers['content-type']?.split(';')[0].trim().toLowerCase();
   if (type !== 'application/octet-stream') throw new InvalidRequest(415, 'Send the videos as binary data.');
   const sourceText = headers['x-source-bytes'];
   if (!/^[1-9]\d{0,9}$/.test(sourceText ?? '')) throw new InvalidRequest(400, 'The source size is invalid.');
   const sourceBytes = Number(sourceText);
   const length = headers['content-length'] === undefined ? null : Number(headers['content-length']);
+  if (hosted && (length === null || length > sourceBytes + 32 * 1024 ** 2 || sourceBytes > 32 * 1024 ** 2)) {
+    throw new InvalidRequest(413, 'Each video needs a known size up to 32 MiB.');
+  }
   if (sourceBytes > maxVideoBytes || length > sourceBytes + maxVideoBytes) {
     throw new InvalidRequest(413, 'Each video can be up to 128 MiB.');
   }
@@ -164,10 +172,15 @@ async function inspect(name, options) {
   if (!(video.width > 0 && video.height > 0) || Math.max(video.width, video.height) > 8192) {
     throw new InvalidRequest(422, 'A video has unsupported dimensions.');
   }
+  const maxInput = options.hosted ? 90 : 2 * maxSeconds;
+  if (options.hosted && (Math.max(video.width, video.height) > 1920 ||
+      Math.min(video.width, video.height) > 1080 || Number(format.duration) > maxInput + 0.1)) {
+    throw new InvalidRequest(413, 'Each video can be up to 90 seconds and 1080p.');
+  }
   const progress = await run('ffmpeg', [
     '-v', 'error', '-nostdin', '-progress', 'pipe:1', '-reinit_filter:v', '0', ...inputArgs(input),
     '-map', `0:${video.index}`, '-vf', `fps=${fps}:start_time=0`, '-fps_mode', 'passthrough',
-    '-frames:v', String(2 * maxSeconds * fps + 1), '-f', 'null', '-'
+    '-frames:v', String(maxInput * fps + 1), '-f', 'null', '-'
   ], { ...options, timeout: 180_000 });
   let frames = Number([...progress.matchAll(/^frame=\s*(\d+)/gm)].at(-1)?.[1] ?? 0);
   if (!frames) throw new InvalidRequest(422, 'A video has no frames.');
@@ -175,7 +188,7 @@ async function inspect(name, options) {
   const audioEnd = audio ? await findAudioEnd(input, audio.index, Number(format.start_time) || 0, options) : 0;
   // Ignore codec padding, but keep sound that outlasts the picture.
   if (audioEnd - frames / fps > 0.03) frames = Math.round(audioEnd * fps);
-  if (frames > 2 * maxSeconds * fps) throw new InvalidRequest(413, 'A video is too long.');
+  if (frames > maxInput * fps) throw new InvalidRequest(413, 'A video is too long.');
   return { ...input, video, audio: audioEnd > 0 ? audio : null, frames };
 }
 
@@ -193,6 +206,7 @@ async function render({ start, end }, options) {
     { input: base, from: to, to: base.frames }
   ].filter(segment => segment.to > segment.from);
   const frames = segments.reduce((total, segment) => total + segment.to - segment.from, 0);
+  if (options.hosted && frames > 90 * fps) throw new InvalidRequest(413, 'The edited video can be up to 90 seconds.');
   if (frames > maxSeconds * fps) throw new InvalidRequest(413, 'The edited video can be up to 10 minutes.');
 
   const size = outputSize(base.video);
@@ -210,7 +224,8 @@ async function render({ start, end }, options) {
   filters.push(`${labels}concat=n=${segments.length}:v=1:a=${hasAudio ? 1 : 0}[joined]${hasAudio ? '[audio]' : ''}`);
   filters.push(`[joined]settb=1/${fps},setpts=N[video]`);
 
-  const budget = Math.floor(maxVideoBytes * 8 * 0.9 / (frames / fps)) - 160_000;
+  const outputLimit = options.hosted ? 32 * 1024 ** 2 : maxVideoBytes;
+  const budget = Math.floor(outputLimit * 8 * 0.9 / (frames / fps)) - 160_000;
   const bitrate = Math.min(12_000_000, budget);
   await run('ffmpeg', [
     '-v', 'error', '-nostdin',
@@ -219,7 +234,7 @@ async function render({ start, end }, options) {
     ...(hasAudio ? ['-map', '[audio]', '-c:a', 'aac', '-b:a', '160k'] : []),
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-maxrate', String(bitrate), '-bufsize', String(bitrate),
     '-pix_fmt', 'yuv420p', '-r', String(fps), '-colorspace', 'bt709', '-color_range', 'tv',
-    '-map_metadata', '-1', '-map_chapters', '-1', '-fs', String(maxVideoBytes),
+    '-map_metadata', '-1', '-map_chapters', '-1', '-fs', String(outputLimit),
     '-movflags', '+faststart', '-f', 'mp4', 'file:output.mp4'
   ], { ...options, timeout: 900_000 });
   const path = join(options.cwd, 'output.mp4');
@@ -227,8 +242,8 @@ async function render({ start, end }, options) {
   const rendered = Number(result.streams?.find(stream => stream.codec_type === 'video')?.nb_frames);
   const { size: bytes } = await stat(path);
   // The size limit makes ffmpeg stop early, so a short result is incomplete.
-  if (bytes > maxVideoBytes || rendered !== frames) {
-    throw new InvalidRequest(413, 'The edited video could not fit within 128 MiB.');
+  if (bytes > outputLimit || rendered !== frames) {
+    throw new InvalidRequest(413, 'The edited video could not fit within ' + (outputLimit / 1024 ** 2) + ' MiB.');
   }
   return {
     video: await readFile(path), seconds: frames / fps, takeSeconds: take.frames / fps,
@@ -247,7 +262,8 @@ function toRequestError(error) {
 }
 
 // Videos exist only in a private temporary folder while a job runs.
-export function createSplice() {
+export function createSplice({ publicHost } = {}) {
+  const recent = [];
   let busy = false;
   return async (req, res, next) => {
     if (req.url.split('?')[0] !== '/api/splice') return next();
@@ -255,20 +271,24 @@ export function createSplice() {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
-    const { headers, method, socket } = req;
+    const { headers, method } = req;
     try {
-      if (!/^(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/i.test(headers.host)
-          || !localPeers.includes(socket.remoteAddress)) {
-        throw new InvalidRequest(403, 'This service is local only.');
-      }
+      const origin = trustedOrigin(req, publicHost);
+      if (!origin) throw new InvalidRequest(403, 'Untrusted host.');
       if (method !== 'POST') throw new InvalidRequest(405, 'Method not allowed.');
-      const origin = (socket.encrypted ? 'https://' : 'http://') + headers.host;
       if (headers.origin !== origin || (headers['sec-fetch-site'] && headers['sec-fetch-site'] !== 'same-origin')) {
         throw new InvalidRequest(403, 'A same-origin request is required.');
       }
       if (headers['x-manuscript-edit'] !== '1') throw new InvalidRequest(403, 'An edit request is required.');
-      const cut = readHeaders(headers);
+      if (publicHost && headers['x-edit-consent'] !== 'yes') throw new InvalidRequest(403, 'Permission to process both videos is required.');
+      const cut = readHeaders(headers, !!publicHost);
       if (busy) throw new InvalidRequest(429, 'Please wait for the current edit to finish.');
+      if (publicHost) {
+        const now = Date.now();
+        while (recent[0] <= now - 60_000) recent.shift();
+        if (recent.length >= 6) throw new InvalidRequest(429, 'Please wait a minute before editing again.');
+        recent.push(now);
+      }
       busy = true;
       const controller = new AbortController();
       const abort = () => controller.abort();
@@ -280,7 +300,7 @@ export function createSplice() {
         await saveInputs(req, dir, cut.sourceBytes);
         const { signal } = controller;
         signal.throwIfAborted();
-        result = await render(cut, { cwd: dir, signal });
+        result = await render(cut, { cwd: dir, signal, hosted: !!publicHost });
       } finally {
         res.off('close', abort);
         try {
@@ -305,4 +325,30 @@ export function createSplice() {
       json(res, status, { error: message });
     }
   };
+}
+
+// Validate duration before spending translation credits, independently of browser metadata.
+export async function verifyShortVideo(blob, signal) {
+  const cwd = await mkdtemp(join(tmpdir(), 'manuscript-check-'));
+  try {
+    await writeFile(join(cwd, 'clip.bin'), Buffer.from(await blob.arrayBuffer()), { mode: 0o600 });
+    await inspect('clip.bin', { cwd, signal, hosted: true });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    await rm(cwd, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
+
+// Prepare only the fixed practice edit at packaging time. No browser media is involved.
+export async function renderPractice(folder, cut) {
+  const cwd = await mkdtemp(join(tmpdir(), 'manuscript-practice-'));
+  try {
+    await copyFile(join(folder, 'original.mp4'), join(cwd, 'base.bin'));
+    await copyFile(join(folder, 'retake.mp4'), join(cwd, 'take.bin'));
+    return await render(cut, { cwd });
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
 }
