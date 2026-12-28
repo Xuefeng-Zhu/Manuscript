@@ -8,7 +8,7 @@ const film = text => new Blob([text], { type: 'video/mp4' })
 
 function swap(book) {
   const next = editedVersion(book, {
-    ...practiceRange, src: 'blob:edit', blob: film('edited'), takeDuration: 6, duration: 10, label: '', recognition: practiceTake(),
+    ...practiceRange, src: 'blob:edit', blob: film('edited'), takeDuration: 34, duration: 42, label: '', recognition: practiceTake(),
   })
   return { ...book, active: book.versions.length, versions: [...book.versions, next] }
 }
@@ -16,14 +16,15 @@ function swap(book) {
 function checkSwap(book) {
   const { b, notes } = book.versions[book.active]
   assert.deepEqual(b.segments.map(s => [s.start, s.end, s.text]), [
-    [0, 2, 'A day trip.'], [2, 5, 'Meet me by the clock.'], [5, 8, 'Our train leaves at noon.'], [8, 10, 'See you soon.'],
+    [0, 3, 'A walk through Haldarsvík'], [3, 15, 'Take half an hour to explore the village on foot.'],
+    [15, 37, 'Marble doves sit on some tombs in the churchyard.'], [37, 42, 'ASL footage and credits'],
   ])
-  const [departure, question, closing] = notes
-  assert.deepEqual([departure.at, departure.follow, departure.needsReview], [5, 'matched', false])
-  assert.equal(b.segments[departure.anchor].text, 'Our train leaves at noon.')
-  assert.deepEqual([question.at, question.follow, question.needsReview], [2, 'uncertain', true])
-  assert.deepEqual([closing.at, closing.follow, !!closing.needsReview], [9, undefined, false])
-  assert.deepEqual(notes.map(n => originFor(book, n).at), [3.1, 7.1, 11])
+  const [detail, question, closing] = notes
+  assert.deepEqual([detail.at, detail.follow, detail.needsReview], [15, 'matched', false])
+  assert.equal(b.segments[detail.anchor].text, 'Marble doves sit on some tombs in the churchyard.')
+  assert.deepEqual([question.at, question.follow, question.needsReview], [3, 'uncertain', true])
+  assert.deepEqual([closing.at, closing.follow, !!closing.needsReview], [38, undefined, false])
+  assert.deepEqual(notes.map(n => originFor(book, n).at), [6, 25, 45])
 }
 
 test('starts as a fresh practice project each time', () => {
@@ -33,7 +34,7 @@ test('starts as a fresh practice project each time', () => {
   assert.ok(!isPractice(null))
   assert.notEqual(book.id, other.id)
   assert.equal(book.versions[0].b, null)
-  assert.deepEqual(book.versions[0].notes.map(n => pointFor(book, n)), [3.1, 7.1, 11])
+  assert.deepEqual(book.versions[0].notes.map(n => pointFor(book, n)), [6, 25, 45])
 })
 
 test('the sample swap moves each note through the real matching', () => {

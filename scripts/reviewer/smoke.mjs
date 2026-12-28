@@ -51,16 +51,16 @@ if(render){
     origin:'http://127.0.0.1:5247',
     'x-manuscript-edit':'1',
     'x-source-bytes':String(whole.data.length),
-    'x-cut-start':'2.0',
-    'x-cut-end':'10.0',
+    'x-cut-start':'3.0',
+    'x-cut-end':'44.0',
     'content-type':'application/octet-stream',
     'content-length':String(combined.length)
   }, combined)
   assert.equal(output.statusCode,200,String(output.statusCode===200?'':output.data))
   assert.equal(output.headers['Content-Type'],'video/mp4')
   assert.equal(output.data.toString('ascii',4,8),'ftyp')
-  assert.equal(Number(output.headers['x-video-duration']),10)
-  assert.equal(Number(output.headers['x-take-duration']),6)
+  assert.equal(Number(output.headers['x-video-duration']),42)
+  assert.equal(Number(output.headers['x-take-duration']),34)
   console.log('FFmpeg completed an actual render. Output duration',output.headers['x-video-duration'])
 }
 console.log('Local simulated requests passed. No sockets opened.')

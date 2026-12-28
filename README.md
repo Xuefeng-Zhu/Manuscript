@@ -10,7 +10,9 @@ From source, use Node.js 22.14 or later and run `npm ci`, `npm run build`, then 
 
 ## Try the offline sample
 
-Choose **Try a sample edit**. Manuscript loads an editable, separate project with two original silent animations and fictional English captions. The sample uses no camera, key, uploads or live recognition. **Preview sample swap** uses the same local FFmpeg editing pipeline as a normal replacement. **Apply replacement** moves the departure note from 3.1 to 5.0 seconds, where the train now appears. The meeting question remains open. Select **Review match**, choose a phrase, then **Confirm phrase**. Use **Resolve** separately. Undo and redo the edit to see the original and revised notes. This exercise illustrates navigation and review. It cannot demonstrate ASL recognition quality.
+Choose **Try a sample edit** for a short ASL guide to Haldarsvík. No camera, key, upload or live translation is needed. **Preview sample swap** uses FFmpeg to move the walk before the marble doves and replace it with a different recording. After **Apply replacement**, the note on the doves moves from 6 to 15 seconds. The question about the half hour needs your review. Choose **Review match**, watch both takes and select the phrase. **Confirm phrase** saves the location. Use **Resolve** separately. Undo and redo the edit to compare versions.
+
+The recordings and adapted reference captions come from [2M-Flores-ASL](https://huggingface.co/datasets/facebook/2M-Flores-ASL) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). See [ASL-CREDITS.md](ASL-CREDITS.md) for source links, contributors and edits. This exercise tests editing and review. It does not measure ASL recognition accuracy.
 
 ## Edit a recording
 
@@ -54,7 +56,7 @@ Sign-Speak IRIS 5 Gaze is available for recordings without captions. Explicitly 
 
 ## Test material
 
-A fresh clone includes only the illustrated practice videos. Your recordings and project backups stay private. Production builds allow only the application mark and two practice clips from the public directory. The additional local comparison examples require `npm run dev` and files in `public/demo/`.
+A fresh clone includes only the licensed practice videos. Your recordings and project backups stay private. Production builds allow only the application mark and two practice clips from the public directory. The additional local comparison examples require `npm run dev` and files in `public/demo/`.
 
 For a camera smoke test in a compatible Chromium browser, place an authorized test video at `public/demo/after.mp4`, run `npm run dev` and open `/qa/camera.html`. **Start test with video** supplies that recording as the camera in that tab only. The browser runs the app's regular MediaRecorder flow. This page is excluded from the production build.
 
@@ -70,4 +72,4 @@ node scripts/reviewer/package.mjs "$PWD" "$HOME/Manuscript-review" "$(git rev-pa
 node scripts/reviewer/smoke.mjs "$HOME/Manuscript-review" --render
 ```
 
-The packager includes a bundled loopback server, production assets, licenses and START-HERE.md. Check the output before sharing. Reviewers need Node and FFmpeg but no package install. The review server ignores .env files and disables translation unless explicitly started with `--live` and an authorized reviewer key in the environment.
+The packager includes a bundled loopback server, production assets, licenses, ASL-CREDITS.md and START-HERE.md. Check the output before sharing. Reviewers need Node and FFmpeg but no package install. The review server ignores .env files and disables translation unless explicitly started with `--live` and an authorized reviewer key in the environment.

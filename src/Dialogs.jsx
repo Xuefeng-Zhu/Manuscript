@@ -7,7 +7,7 @@ import { exportHTML } from './export.mjs'
 const sources = { local: 'Local video · no captions', captions: 'Imported captions', 'sign-speak': 'Sign-Speak · IRIS 5 Gaze' }
 
 export function Info({ project, demo, later, local, onClose }) {
-  const source = side => project[side].empty ? 'Not added yet' : project.practice ? 'Practice · simulated captions' : sources[project[side].source] ?? 'Sample · IRIS 5 Gaze'
+  const source = side => project[side].empty ? 'Not added yet' : project.practice ? '2M-Flores-ASL · reference captions · CC BY-SA 4.0' : sources[project[side].source] ?? 'Sample · IRIS 5 Gaze'
   const manual = project.a.source === 'local' || project.b.source === 'local'
   return <Modal title="About this project" onClose={onClose}>
     <div className="stack">

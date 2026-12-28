@@ -85,5 +85,6 @@ for(const name of ['Open Manuscript.command','start.sh']){
   await writeFile(join(target,name),await readFile(join(tools,name)))
   await chmod(join(target,name),0o755)
 }
+await writeFile(join(target,'ASL-CREDITS.md'),await readFile(join(source,'ASL-CREDITS.md')))
 await writeFile(join(target,'START-HERE.md'),await readFile(join(tools,'START-HERE.md')))
 console.log('Packaged Manuscript %s at %s (%d approved static files and bundled Node server).',version,target,files.length)

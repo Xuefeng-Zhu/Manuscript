@@ -93,13 +93,13 @@ function DeskHeader({ book, draft, saveStatus, onHome, onCompare, onAppend, onVe
 function Guide({ version, ready, onSwap, onReset }) {
   const waiting = version.notes.some(n => n.needsReview)
   const step = !version.b
-    ? ready ? 'The train comes first. Preview a shorter take that puts the clock first.'
-      : 'The sample take fits the train and clock lines. Select them again to continue.'
+    ? ready ? 'The doves come first. Try a shorter edit that opens with the walk.'
+      : 'Select the two signed passages again to try the new edit.'
     : waiting ? 'The ideas switched places. Choose Review match to check where the question belongs.'
       : 'Use Resolve when the feedback is addressed. Compare both versions or undo the edit.'
   return <section className="desk-guide" aria-label="Practice guide">
     <div>
-      <small>Practice · animated example, simulated captions</small>
+      <small>ASL practice · 2M-Flores-ASL · reference captions · CC BY-SA 4.0</small>
       <p role="status">{step}</p>
     </div>
     {!version.b && <button className="btn primary" onClick={ready ? onSwap : onReset}>
@@ -270,7 +270,7 @@ function Editor(props) {
       <section className="desk-stage" aria-label="Video editor">
         <div className="desk-screen">
           <video {...player.props} src={draft.src} poster={draft.poster} muted playsInline preload="auto"
-            aria-label={book.title + (practice ? ' animated video' : ' signed video')} onClick={player.toggle}/>
+            aria-label={book.title + ' signed video'} onClick={player.toggle}/>
         </div>
         {player.error && <p className="error" role="alert">{player.error}</p>}
         <div className="desk-transport" role="group" aria-label="Playback">

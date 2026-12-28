@@ -11,13 +11,15 @@ This is a prebuilt app. You need **Node.js 22.14 or newer** and **FFmpeg with li
 
 ## Try a sample edit
 
-Choose **Try a sample edit**. The silent animations have fictional English captions. There is no signing or live translation in this exercise.
+Choose **Try a sample edit**. The signed guide to Haldarsvík uses two real recordings of the same sentence and English captions adapted from 2M-Flores-ASL. The app uses these reference captions offline. The exercise makes no call to Sign-Speak.
 
-1. The departure comes first. The meeting place comes second. Look at the two notes at 3.1 and 7.1 seconds.
-2. Select **Preview sample swap**. The app uses FFmpeg to replace eight seconds with a six-second take that reverses the ideas. Use **Replay joins** or **Apply replacement**.
-3. The departure note follows its caption from 3.1 to 5.0 seconds. At 3.1 seconds the new clip now shows the clock. The closing note keeps its frame and shifts two seconds earlier.
-4. Open **Review match** on the question. No phrase is selected. Compare the original with each candidate. Choose “Meet me by the clock.” and **Confirm phrase**. The note now points to 2.0 seconds and stays open. Use **Resolve** only when satisfied.
-5. Try **Undo edit**, **Redo edit** and **Compare**. You can download a backup from Projects and import it again. Each new sample makes a separate copy.
+1. Click the note at 6 seconds. It refers to the marble doves. At 25 seconds the guide recommends a half-hour walk.
+2. Select **Preview sample swap**. FFmpeg replaces 41 seconds with 34 seconds on your Mac. A different recording of the walk comes first. The doves come second. Choose **Apply replacement**.
+3. At the old 6-second mark you now see the walk. Click the doves note to jump to its new position at 15 seconds. The credit note still points to the same frame, seven seconds earlier.
+4. Open **Review match** on the question. No phrase is selected. Watch both takes. Select the half-hour walk and **Confirm phrase**. The question now points to 3 seconds and stays open. Choose **Resolve** only when you are satisfied.
+5. Try **Undo edit**, **Redo edit** and **Compare**. Download a backup from Projects to import later. Each sample makes a separate copy.
+
+The ASL clips and adapted captions are licensed under CC BY-SA 4.0. See [ASL-CREDITS.md](ASL-CREDITS.md) for credits, links and changes. Keep that credit with the material when sharing a sample edit.
 
 ## Try your own clip
 
@@ -25,8 +27,8 @@ Choose **New project**. Record or import footage you have permission to use. Add
 
 ## Optional Sign-Speak integration
 
-Live translation is off by default. An authorized reviewer with their own Sign-Speak credits can set SIGN_SPEAK_API_KEY privately in the local environment and launch with `sh start.sh --live`. Never send credentials to anyone. Use a personal project, not the animated exercise. Translation can use credits even if canceled. Only send footage and audio you have permission to share.
+Live translation is off by default. An authorized reviewer with their own Sign-Speak credits can set SIGN_SPEAK_API_KEY privately in the local environment and launch with `sh start.sh --live`. Never send credentials to anyone. Use a personal project, not the offline exercise. Translation can use credits even if canceled. Only send footage and audio you have permission to share.
 
 For a new project, supply captions or opt into IRIS 5 Gaze on import. On the replacement preview, **Translate this take** sends the new take including any audio to Sign-Speak. The editor requests deletion of the upload after processing. Sign-Speak may retain a copy. Files for translation must be MP4, WebM or MOV up to 90 seconds and 32 MiB. Review and undo do not require recognition. Matching uses English wording and local sentence embeddings. A signed comment uses its source caption. The app does not translate the comment video or verify handshape, expression or spatial reference.
 
-The version is printed on launch. Third-party notices are included. Please keep this review copy private.
+The version is printed on launch. Third-party notices are included. Please keep the application build private. The ASL materials have their own license.

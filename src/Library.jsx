@@ -46,7 +46,7 @@ function Remove({ book, onClose, onDelete, onBackup }) {
 function Practice({ loading, onPractice }) {
   return <button className="lib-sample lib-practice" disabled={loading} onClick={onPractice}>
     <span className="lib-strip" aria-hidden="true"><i/><i/><i/><i/></span>
-    <span><strong>Try a sample edit</strong><small>Simulated captions · no uploads</small></span>
+    <span><strong>Try a sample edit</strong><small>Real ASL · reference captions · no uploads</small></span>
     <ArrowRight size={20}/>
   </button>
 }

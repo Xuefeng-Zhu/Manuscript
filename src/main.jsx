@@ -85,7 +85,7 @@ function Rail({ project, rows, notes, index, filter, changeFilter, visible, sele
   const single = project.b.empty, manual = uncaptioned(project)
   const changes = rows.filter(r => r.kind !== 'same').length
   const captions = project.a.source === 'captions' || project.b.source === 'captions'
-  const origin = project.practice ? 'Simulated captions · offline' : manual ? (single ? 'No captions added.' : 'Not compared automatically. Pair passages yourself.') :
+  const origin = project.practice ? 'Reference captions · offline' : manual ? (single ? 'No captions added.' : 'Not compared automatically. Pair passages yourself.') :
     captions ? 'Based on captions.' : 'IRIS 5 translations.'
   return <aside className="rail" aria-label="Passages">
     <div className="row split rail-head"><h2>Passages</h2>

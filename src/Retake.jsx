@@ -412,10 +412,10 @@ export default function Retake({ draft, start, end, practice = false, onApply, o
             : take.uploaded ? 'Audio from this video may not be kept. Check the sound in the preview.'
               : 'This take has no sound. The replaced section may be silent.'}</p>
         </>}
-        {practice && phase === 'result' && <section className="retake-translate retake-simulated" aria-label="Simulated captions">
-          <div><strong>Simulated captions</strong>
-            <small>This animation uses fictional captions. Nothing goes to Sign-Speak.</small></div>
-          <ol tabIndex={0} aria-label="Simulated phrases">
+        {practice && phase === 'result' && <section className="retake-translate retake-reference" aria-label="Reference captions">
+          <div><strong>Reference captions</strong>
+            <small>Adapted from 2M-Flores-ASL. No live translation or upload.</small></div>
+          <ol tabIndex={0} aria-label="Reference phrases">
             {phrases.map((phrase, i) => <li key={i}>{phrase.text}</li>)}
           </ol>
         </section>}

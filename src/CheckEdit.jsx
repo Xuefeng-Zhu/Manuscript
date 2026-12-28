@@ -7,6 +7,13 @@ const LEAD = 1
 const TAIL = 1.5
 const DRIFT = 0.15
 
+// The timed caption containing a side's position. A lone segment may only be a placeholder.
+function cueAt(side) {
+  const segments = side?.draft.segments ?? []
+  if (segments.length < 2) return undefined
+  return segments.findLast(s => !s.untimed && s.text?.trim() && s.start <= side.at && side.at < s.end)
+}
+
 // With phrases, the note moves only to a phrase the reviewer confirms.
 export default function CheckEdit({ note, before, after: estimate, phrases, initial = null, onKeep, onConfirm, onClose }) {
   const left = useRef(null)
@@ -23,13 +30,19 @@ export default function CheckEdit({ note, before, after: estimate, phrases, init
   const [choice, setChoice] = useState(initial)
   const chosen = phrases?.find(p => p.index === choice)
   const after = chosen ? { ...estimate, at: chosen.start, end: chosen.end } : estimate
+  const cues = phrases ? [cueAt(before), cueAt(after)] : []
+  const paired = cues.length > 0 && cues.every(Boolean)
   // A shared lead keeps both note positions on screen at the same moment.
-  const lead = Math.min(LEAD, before?.at ?? LEAD, after.at)
+  // Paired captions also keep it from reaching into the previous caption.
+  const lead = Math.min(LEAD, before?.at ?? LEAD, after.at,
+    ...(paired ? [before.at - cues[0].start, after.at - cues[1].start] : []))
 
   function replay() {
     cancelAnimationFrame(frame.current)
     setError('')
-    const clips = [[left.current, before], [right.current, after]].filter(([, side]) => side).map(([el, { at, end = 0, draft }]) =>
+    const old = paired ? { ...before, end: cues[0].end } : before
+    const revised = paired ? { ...after, end: chosen?.end ?? cues[1].end } : after
+    const clips = [[left.current, old], [right.current, revised]].filter(([, side]) => side).map(([el, { at, end = 0, draft }]) =>
       ({ el, start: at - lead, stop: Math.min(draft.duration, end > at ? end : at + TAIL), done: false }))
     const each = test => clips.every(({ el }) => test(el))
     clips.forEach(({ el }) => el.pause())
