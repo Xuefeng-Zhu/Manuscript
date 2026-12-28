@@ -23,6 +23,15 @@
 .lib-sample strong {font-size:14px}
 .lib-sample small {margin-top:2px;color:var(--muted);font-size:13px;font-weight:500;line-height:1.4}
 .lib-sample>svg {flex:none;margin-left:auto;color:var(--muted)}
+.library .lib-practice {padding:14px 18px;margin-bottom:22px;border-color:#6d5f80;background:#211d27}
+.library .lib-practice:hover:not(:disabled) {border-color:var(--lilac);background:#2a2432}
+.library .lib-task .lib-practice {max-width:480px;margin:26px 0 0}
+.lib-practice strong {font-size:15px}
+.lib-practice>svg {color:var(--lilac)}
+.lib-strip {flex:none;display:flex;gap:3px;width:84px;height:36px}
+.lib-strip i {flex:1;border-radius:4px;background:#4a4553}
+.lib-strip i:nth-child(2) {flex:2;background:var(--lilac)}
+.lib-strip i:nth-child(3) {flex:2;background:var(--lime)}
 
 .lib-head {display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;margin-bottom:22px}
 .lib-head h1 span {font-size:20px;font-weight:550;letter-spacing:0;margin-left:4px}
@@ -58,6 +67,7 @@
   .lib-how li {padding-block:16px}
   .library .lib-sample {gap:12px;padding-right:12px}
   .lib-sample img {width:84px}
+  .lib-strip {width:60px}
   .lib-actions {gap:8px}
   .lib-actions .btn {padding-inline:11px}
   .lib-extra {display:none}

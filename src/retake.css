@@ -25,6 +25,8 @@
 .retake-translate small {display:block;line-height:1.45}
 .retake-translate .btn {flex:none}
 .retake-translate ol {max-height:84px;margin:0;padding:0 0 0 24px;overflow:auto;line-height:1.5;overflow-wrap:anywhere}
+.retake-simulated {padding:10px 12px;border:1px dashed var(--line);border-radius:8px}
+.retake-simulated strong {color:var(--lilac)}
 .retake-actions {flex-wrap:wrap;justify-content:flex-end}
 .retake-actions>:first-child {margin-right:auto}
 .retake-clock {display:flex;align-items:center;gap:8px;color:var(--lilac);font:14px var(--mono)}

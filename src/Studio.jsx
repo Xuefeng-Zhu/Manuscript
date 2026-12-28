@@ -3,6 +3,7 @@ import { listBooks, readBook, saveBook, releaseBook, removeBook, renameBook } fr
 import { backupBook, restoreBook } from './archive.mjs'
 import { carryNotes } from './review.mjs'
 import { editedVersion } from './splice.mjs'
+import { isPractice, loadPractice } from './practice.mjs'
 import Desk from './Desk.jsx'
 import Library from './Library.jsx'
 import { Modal } from './Modal.jsx'
@@ -194,6 +195,10 @@ export default function Studio({ Review, onSample, onWhole }) {
     }
     load(restored)
   })
+  const startPractice = () => run('Could not open the sample.', async () => {
+    const sample = await loadPractice()
+    change(() => sample, 0)
+  })
 
   function create({ title, a, b }) {
     const now = Date.now()
@@ -245,10 +250,10 @@ export default function Studio({ Review, onSample, onWhole }) {
 
   const version = book?.versions[book.active]
   const project = useMemo(() => book && {
-    title: book.title, a: book.a,
+    title: book.title, a: book.a, practice: isPractice(book),
     b: version.b ?? { src: '', duration: book.a.duration, segments: [], empty: true },
     retakes: retakes(book.versions, version),
-  }, [book?.title, book?.a, version?.id, version?.b])
+  }, [book?.title, book?.a, book?.practice, version?.id, version?.b])
   // Bound to one version, so a late call cannot write into another.
   const onChange = useMemo(() => state => {
     const old = latest.current?.versions.find(v => v.id === version?.id)
@@ -268,11 +273,11 @@ export default function Studio({ Review, onSample, onWhole }) {
     onVersion(i)
   }
 
-  const dialog = adding && <NewComparison current={book ? { a: book.a, title: book.title } : null}
+  const dialog = adding && !isPractice(book) && <NewComparison current={book ? { a: book.a, title: book.title } : null}
     onClose={() => setAdding(false)} onReady={book ? append : create}/>
   if (!book) return <>
     <Library {...{ books, loading, error, onSample, onWhole }} onNew={() => { if (!busy.current) setAdding(true) }}
-      onOpen={openBook} onDelete={deleteBook} onRename={rename} onBackup={backup} onImport={importFile}/>
+      onPractice={startPractice} onOpen={openBook} onDelete={deleteBook} onRename={rename} onBackup={backup} onImport={importFile}/>
     {dialog}
   </>
 

@@ -7,17 +7,17 @@ import { exportHTML } from './export.mjs'
 const sources = { local: 'Local video · no captions', captions: 'Imported captions', 'sign-speak': 'Sign-Speak · IRIS 5 Gaze' }
 
 export function Info({ project, demo, later, local, onClose }) {
-  const source = side => project[side].empty ? 'Not added yet' : sources[project[side].source] ?? 'Sample · IRIS 5 Gaze'
+  const source = side => project[side].empty ? 'Not added yet' : project.practice ? 'Practice · simulated captions' : sources[project[side].source] ?? 'Sample · IRIS 5 Gaze'
   const manual = project.a.source === 'local' || project.b.source === 'local'
   return <Modal title="About this project" onClose={onClose}>
     <div className="stack">
       <h3>{project.title}</h3>
       {['a', 'b'].map(s => <div className="row split" key={s}><b>{names[s]}</b><span className="muted">{source(s)}</span></div>)}
       {!local && !demo && <p>This test uses the same edited videos as the sample. Each full recording was translated once, not clip by clip.</p>}
-      {demo === true && <p>The sample uses edited <a href="https://app.theneo.io/sign-speak/sign-speak-api/sample-sentences"
+      {__HAS_DEMO__ && demo === true && <p>The sample uses edited <a href="https://app.theneo.io/sign-speak/sign-speak-api/sample-sentences"
         target="_blank" rel="noreferrer">Sign-Speak test clips</a>. Each clip was translated separately. The timing was shifted to fit each edit.</p>}
-      {later && <p>This is the next revision. It reorders the same clips used in the previous one, so the pizza passage now comes before the phone explanation. Notes on the original carry over. Notes on a revision stay with that revision.</p>}
-      {demo && !later && <p>Check the new explanation in passage 2. Then watch both takes of passage 3. The English matches, even though the videos differ.</p>}
+      {__HAS_DEMO__ && later && <p>This is the next revision. It reorders the same clips used in the previous one, so the pizza passage now comes before the phone explanation. Notes on the original carry over. Notes on a revision stay with that revision.</p>}
+      {__HAS_DEMO__ && demo && !later && <p>Check the new explanation in passage 2. Then watch both takes of passage 3. The English matches, even though the videos differ.</p>}
       {project.b.empty ? <p>Review the original on its own. Add a revision when you have one to compare.</p> :
         manual ? <p>A video here has no captions, so Manuscript cannot compare the wording. Passages are marked “Review”. Use Edit pairing to match them, then compare the signing yourself.</p> :
         <p>Manuscript aligns English wording. “Same” means the words match after normalization. Facial expression, timing and other changes in the signing still need human review.</p>}

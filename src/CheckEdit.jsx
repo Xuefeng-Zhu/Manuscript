@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Check, RotateCcw } from 'lucide-react'
+import { Check, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { Modal } from './Modal.jsx'
 import { time as clock, range } from './review.mjs'
 
@@ -13,6 +13,12 @@ export default function CheckEdit({ note, before, after: estimate, phrases, init
   const right = useRef(null)
   const frame = useRef(0)
   const group = useId()
+  const options = useRef(null)
+  // Keep the initial choice open. Tab goes to the options before the native video controls.
+  useEffect(() => {
+    options.current?.focus({ preventScroll: true })
+  }, [])
+  const [controls, setControls] = useState(false)
   const [error, setError] = useState('')
   const [choice, setChoice] = useState(initial)
   const chosen = phrases?.find(p => p.index === choice)
@@ -24,7 +30,7 @@ export default function CheckEdit({ note, before, after: estimate, phrases, init
     cancelAnimationFrame(frame.current)
     setError('')
     const clips = [[left.current, before], [right.current, after]].filter(([, side]) => side).map(([el, { at, end = 0, draft }]) =>
-      ({ el, start: at - lead, stop: Math.min(draft.duration, Math.max(end, at + TAIL)), done: false }))
+      ({ el, start: at - lead, stop: Math.min(draft.duration, end > at ? end : at + TAIL), done: false }))
     const each = test => clips.every(({ el }) => test(el))
     clips.forEach(({ el }) => el.pause())
     let phase = 'load'
@@ -34,13 +40,17 @@ export default function CheckEdit({ note, before, after: estimate, phrases, init
         phase = 'seek'
       } else if (phase === 'seek' && each(el => !el.seeking && el.readyState >= 3)) {
         clips.forEach(({ el }) => el.play().catch(err => {
-          if (err.name !== 'AbortError') setError('Playback failed. Use the controls on each video.')
+          if (err.name !== 'AbortError') { setControls(true); setError('Playback failed. Use the controls on each video.') }
         }))
         phase = 'play'
       } else if (phase === 'play') {
         for (const clip of clips) {
           if (clip.done || (!clip.el.ended && clip.el.currentTime < clip.stop)) continue
           clip.el.pause()
+          // Decoding may cross a cut between frames. Leave the last frame inside the phrase visible.
+          if (clip.el.currentTime >= clip.stop && clip.stop < clip.el.duration) {
+            clip.el.currentTime = Math.max(clip.start, clip.stop - 1 / 30)
+          }
           clip.done = true
         }
         if (clips.every(clip => clip.done)) return
@@ -66,25 +76,32 @@ export default function CheckEdit({ note, before, after: estimate, phrases, init
 
   const clip = (label, ref, { at, draft }) => <figure>
     <figcaption><strong>{label}</strong><span>{clock(at)}</span></figcaption>
-    <video ref={ref} src={draft.src} aria-label={label + ' the edit'} controls muted playsInline preload="auto"
+    <video ref={ref} src={draft.src} aria-label={label + ' the edit'} controls={controls} muted playsInline preload="auto"
       onError={() => setError('Unable to play one of these videos in your browser.')}/>
   </figure>
   return <Modal title={phrases ? 'Review match' : 'Check edit'} className="wide" onClose={onClose}>
     <div className="dp-check">
-      <div className="dp-check-note">{note.url
-        ? <video src={note.url} aria-label="Signed feedback" controls muted playsInline preload="metadata"/>
-        : <p className="dp-text">{note.text}</p>}</div>
+      <div className="dp-check-head">
+        <div className="dp-check-note">{note.url
+          ? <video src={note.url} aria-label="Signed feedback" controls muted playsInline preload="metadata"/>
+          : <p className="dp-text">{note.text}</p>}</div>
+        <button className="btn small" aria-pressed={controls} onClick={() => setControls(c => !c)}>
+          <SlidersHorizontal size={15} aria-hidden="true"/>Player controls
+        </button>
+      </div>
       <div className={'dp-clips' + (before ? '' : ' single')}>{before && clip('Before', left, before)}{clip('After', right, after)}</div>
       {!before && <p className="dp-hint">The original moment is not available to compare.</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {phrases && <fieldset className="dp-phrases">
-        <legend>Which phrase in the new take does this note belong to?</legend>
+        <legend ref={options} tabIndex={-1}>Which phrase in the new take does this note belong to?</legend>
         <div className="dp-options">{phrases.map(p => <label key={p.index} className="dp-option">
           <input type="radio" name={group} checked={p.index === choice} onChange={() => setChoice(p.index)}/>
           <span className="dp-label"><strong>{p.text?.trim() || 'No captions'}</strong><small>{range(p)}</small></span>
         </label>)}</div>
       </fieldset>}
+      {phrases && <p className="dp-hint">Confirming the position leaves the note open. Matching captions can miss changes in handshape, expression and space.</p>}
       <div className="row end dp-actions">
+        {phrases && !chosen && <span className="dp-hint dp-choose">Choose a phrase to confirm</span>}
         {phrases && <button className="btn" onClick={onClose}>Cancel</button>}
         <button className="btn" onClick={replay}><RotateCcw size={16}/>{before ? 'Replay both' : 'Replay'}</button>
         {phrases ? <button className="btn primary" disabled={!chosen} onClick={() => onConfirm(chosen)}><Check size={17}/>Confirm phrase</button>

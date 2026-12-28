@@ -8,6 +8,10 @@ After the first build on macOS, double-click **Open Manuscript.command**. Leave 
 
 From source, use Node.js 22.14 or later and run `npm ci`, `npm run build`, then `npm start`. Replacing a passage needs local `ffmpeg` with libx264 and `ffprobe` on PATH. The server also checks /opt/homebrew/bin. For development run `npm run dev`. The two modes share one address and cannot run simultaneously. Run `npm test` for offline checks. Rebuild after source changes.
 
+## Try the offline sample
+
+Choose **Try a sample edit**. Manuscript loads an editable, separate project with two original silent animations and fictional English captions. The sample uses no camera, key, uploads or live recognition. **Preview sample swap** uses the same local FFmpeg editing pipeline as a normal replacement. **Apply replacement** moves the departure note from 3.1 to 5.0 seconds, where the train now appears. The meeting question remains open. Select **Review match**, choose a phrase, then **Confirm phrase**. Use **Resolve** separately. Undo and redo the edit to see the original and revised notes. This exercise illustrates navigation and review. It cannot demonstrate ASL recognition quality.
+
 ## Edit a recording
 
 1. Choose **New project**, name the project and choose **Record original** or select a browser-playable MP4, WebM or MOV. The first revision is optional. Local recordings can be up to 10 minutes and 128 MiB each.
@@ -22,8 +26,8 @@ From source, use Node.js 22.14 or later and run `npm ci`, `npm run build`, then 
 
 With translation enabled for a take, the editor shifts phrase timestamps by the insertion time. It compares old captions, typed feedback and the new English phrases in your browser. A local language model (`@ternlight/base`) loads from the app on demand. Signed feedback uses its source caption. The app does not translate the feedback video. Keep the old captions or translate the original when you first import it if you want that context.
 
-* **Matched to new take** means a clear match moved the pin to the start of a phrase. Use **Change phrase** to correct it. Matching is a navigation aid. Check the signing before resolving a note.
-* **Needs confirmation** means the location is provisional. Choose **Review match**, compare the recordings, pick the appropriate new phrase and choose **Confirm phrase**. For ambiguous questions, no answer is preselected. If none applies, leave the note pending or place the playhead manually and choose **Move here**. Confirmation and resolution are separate actions.
+* **Auto-matched** means a clear match moved the pin to the start of a phrase. Use **Change phrase** to correct it. Matching is a navigation aid. Check the signing before resolving a note.
+* **Suggested** offers a candidate to approve. **Needs confirmation** leaves the choice open. Both positions are provisional. Choose **Review match**, compare the recordings, pick the appropriate new phrase and choose **Confirm phrase**. For ambiguous questions, no answer is preselected. If none applies, leave the note pending or place the playhead manually and choose **Move here**. Confirmation and resolution are separate actions.
 * Without translation, **Check edit** compares a proportional estimate to the earlier recording. Choose **Keep position** or **Move here**. If another passage changes first, the comparison reaches back to the last confirmed version. A note without a corresponding passage stays on the original for manual placement.
 
 The matching model works on short English text. Even a confident match cannot verify handshape, expression or spatial reference. A translation with unusable timestamps can only identify the whole take. Replaying the same preview does not make another request. Retrying a failed request may use more credits.
@@ -40,7 +44,7 @@ Projects live in IndexedDB in the current browser profile at the exact app addre
 
 * **Projects → Download backup** creates an editable `.manuscript` archive containing every version, recording, note and saved timing. Backups support up to 2 GiB of media per project. **Import backup** creates a separate restored copy. Store backups privately. They contain unencrypted media and may include audio.
 * **Export review** saves a standalone HTML report for the current version. It excludes the source recordings. You can include signed feedback. Open the report locally and check its contents before sharing.
-* The optional sample is temporary. Use **New project** for work you want to keep.
+* The additional development-only comparison example is temporary. Use **New project** for work you want to keep.
 
 ## Optional translation
 
@@ -50,8 +54,20 @@ Sign-Speak IRIS 5 Gaze is available for recordings without captions. Explicitly 
 
 ## Test material
 
-The repository omits recordings and private project backups. A fresh clone works with your own video. Example buttons appear only when the sample media is present under `public/demo/` at build time.
+A fresh clone includes only the illustrated practice videos. Your recordings and project backups stay private. Production builds allow only the application mark and two practice clips from the public directory. The additional local comparison examples require `npm run dev` and files in `public/demo/`.
 
 For a camera smoke test in a compatible Chromium browser, place an authorized test video at `public/demo/after.mp4`, run `npm run dev` and open `/qa/camera.html`. **Start test with video** supplies that recording as the camera in that tab only. The browser runs the app's regular MediaRecorder flow. This page is excluded from the production build.
 
-The optional sample uses edited [Sign-Speak developer clips](https://app.theneo.io/sign-speak/sign-speak-api/sample-sentences) and earlier per-clip IRIS 5 Gaze output. The development-only full-length example uses the separate recognition results for the complete edits. These inputs test the workflow and cannot establish accuracy on independently recorded natural signing. Keep test footage and builds containing it local. The sample rebuild script requires the original private test inputs under the sibling work directory.
+The local comparison example uses edited [Sign-Speak developer clips](https://app.theneo.io/sign-speak/sign-speak-api/sample-sentences) and earlier per-clip IRIS 5 Gaze output. The development-only full-length example uses the separate recognition results for the complete edits. These inputs test the workflow and cannot establish accuracy on independently recorded natural signing. Keep test footage and builds containing it local. The sample rebuild script requires the original private test inputs under the sibling work directory.
+
+
+## Build a private review copy
+
+From a clean checkout, run `npm ci`, `npm test`, and `npm run build`. Use a new absolute output directory outside this checkout.
+
+```sh
+node scripts/reviewer/package.mjs "$PWD" "$HOME/Manuscript-review" "$(git rev-parse --short HEAD)"
+node scripts/reviewer/smoke.mjs "$HOME/Manuscript-review" --render
+```
+
+The packager includes a bundled loopback server, production assets, licenses and START-HERE.md. Check the output before sharing. Reviewers need Node and FFmpeg but no package install. The review server ignores .env files and disables translation unless explicitly started with `--live` and an authorized reviewer key in the environment.

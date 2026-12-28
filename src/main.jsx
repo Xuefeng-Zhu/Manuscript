@@ -13,11 +13,12 @@ import { DownloadReview, Info, Pairing, Shortcuts } from './Dialogs.jsx'
 import SignNote from './SignNote.jsx'
 import Studio from './Studio.jsx'
 import Player from './Player.jsx'
-import sample from './demo.json'
+import privateSample from './demo.json'
 import later from './later.json'
 import whole from './whole.json'
 
-const laterSample = { ...sample, b: later }
+const sample = __HAS_DEMO__ ? privateSample : null
+const laterSample = __HAS_DEMO__ ? { ...sample, b: later } : null
 const isSample = project => project === sample || project === laterSample
 
 const icons = {
@@ -47,7 +48,7 @@ function firstRows(project) {
   return classify(project, align(a.segments, b.segments))
 }
 
-const sampleNotes = [{ id: 'sample', text: 'Why does the phone need charging?', side: 'a', anchor: 1, resolved: false }]
+const sampleNotes = __HAS_DEMO__ ? [{ id: 'sample', text: 'Why does the phone need charging?', side: 'a', anchor: 1, resolved: false }] : []
 
 function Header({ project, open, studio, onHome }) {
   return <header className="editor-header">
@@ -65,7 +66,7 @@ function Header({ project, open, studio, onHome }) {
     </>}
     <div className="actions">
       <button className="btn command" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" onClick={() => open('shortcuts')}><Command size={18}/></button>
-      {studio && <button className="btn create" aria-label="Add revision" onClick={studio.onAppend}><Plus size={18}/><span>Add revision</span></button>}
+      {studio && !project.practice && <button className="btn create" aria-label="Add revision" onClick={studio.onAppend}><Plus size={18}/><span>Add revision</span></button>}
       <button className="btn primary" aria-label="Export review" onClick={() => open('export')}><Download size={17}/><span>Export review</span></button>
     </div>
   </header>
@@ -84,7 +85,7 @@ function Rail({ project, rows, notes, index, filter, changeFilter, visible, sele
   const single = project.b.empty, manual = uncaptioned(project)
   const changes = rows.filter(r => r.kind !== 'same').length
   const captions = project.a.source === 'captions' || project.b.source === 'captions'
-  const origin = manual ? (single ? 'No captions added.' : 'Not compared automatically. Pair passages yourself.') :
+  const origin = project.practice ? 'Simulated captions · offline' : manual ? (single ? 'No captions added.' : 'Not compared automatically. Pair passages yourself.') :
     captions ? 'Based on captions.' : 'IRIS 5 translations.'
   return <aside className="rail" aria-label="Passages">
     <div className="row split rail-head"><h2>Passages</h2>
@@ -104,14 +105,14 @@ function Rail({ project, rows, notes, index, filter, changeFilter, visible, sele
           className={'passage ' + r.kind} onClick={() => select(i)} title={label}>
           <span className="num">{i + 1}</span><Icon className="status-icon" size={21}/>
           <span className="excerpt"><span className="row">
-            <span className="tag" title={r.kind === 'same' ? 'Matching translated words' : undefined}>{kinds[r.kind]}</span>
+            <span className="tag" title={r.kind === 'same' ? 'Matching caption text' : undefined}>{kinds[r.kind]}</span>
             {r.manual && <Link2 size={15} aria-label="Manually paired"/>}
             {!!feedback.length && <span className="counter"><NoteIcon size={16}/>{feedback.length}</span>}
           </span><strong>{label}</strong></span>
         </button>
       })}
     </div>
-    <button className="disclaimer" onClick={() => open('info')}><InfoIcon size={17}/>{origin} Check the signing.</button>
+    <button className="disclaimer" onClick={() => open('info')}><InfoIcon size={17}/>{origin}{!project.practice && ' Check the signing.'}</button>
   </aside>
 }
 

@@ -43,13 +43,22 @@ function Remove({ book, onClose, onDelete, onBackup }) {
   </Modal>
 }
 
-function Start({ onNew, onSample }) {
+function Practice({ loading, onPractice }) {
+  return <button className="lib-sample lib-practice" disabled={loading} onClick={onPractice}>
+    <span className="lib-strip" aria-hidden="true"><i/><i/><i/><i/></span>
+    <span><strong>Try a sample edit</strong><small>Simulated captions · no uploads</small></span>
+    <ArrowRight size={20}/>
+  </button>
+}
+
+function Start({ loading, onNew, onPractice, onSample }) {
   return <section className="lib-start">
     <div className="lib-task">
       <h1>Write in sign.</h1>
       <p className="lib-lede">Edit a signed video like a document, one passage at a time.</p>
       <button className="btn primary lib-cta" onClick={onNew}><Plus size={18}/>New project</button>
       <p className="muted lib-hint">Record with your camera or import a video.</p>
+      <Practice loading={loading} onPractice={onPractice}/>
     </div>
     <ul className="lib-how">
       <li><Film size={20}/><div><strong>Select a passage</strong><span>Mark where it starts and ends on a timeline of frames from your video.</span></div></li>
@@ -64,7 +73,7 @@ function Start({ onNew, onSample }) {
   </section>
 }
 
-export default function Library({ books = [], loading, error, onNew, onOpen, onDelete, onRename, onSample, onWhole, onBackup, onImport }) {
+export default function Library({ books = [], loading, error, onNew, onPractice, onOpen, onDelete, onRename, onSample, onWhole, onBackup, onImport }) {
   const [query, setQuery] = useState('')
   const [dialog, setDialog] = useState(null)
   const file = useRef(null)
@@ -89,13 +98,14 @@ export default function Library({ books = [], loading, error, onNew, onOpen, onD
     <main>
       {error && <p className="error lib-error" role="alert">{error.message || String(error)}</p>}
       {loading && !filled ? <p className="muted lib-loading" role="status">Loading projects…</p> : <>
-        {!filled && <Start onNew={onNew} onSample={onSample}/>}
+        {!filled && <Start {...{ loading, onNew, onPractice, onSample }}/>}
         {filled && <section aria-labelledby="lib-title">
           <div className="lib-head">
             <h1 id="lib-title">Projects <span className="muted">{books.length}</span></h1>
             <label className="lib-search"><Search size={17}/>
               <input type="search" aria-label="Search projects" placeholder="Search projects" value={query} onChange={e => setQuery(e.target.value)}/></label>
           </div>
+          <Practice loading={loading} onPractice={onPractice}/>
           {found.length > 0
             ? <ul className="lib-list">{found.map(b => <Project key={b.id} book={b} onOpen={onOpen} onBackup={onBackup}
                 ask={type => setDialog({ type, id: b.id })}/>)}</ul>

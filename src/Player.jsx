@@ -369,7 +369,7 @@ export default function Player({ project, rows, index, select, previous, next, m
           <h2>{names[s]}</h2><span className="time">{range(spans[s])}</span></div>
         <div className="screen">
           <video src={project[s].src} ref={videos[s]} muted playsInline preload="auto"
-            poster={project[s].poster} aria-label={names[s] + ' ASL video'}
+            poster={project[s].poster} aria-label={names[s] + (project.practice ? ' sample animation' : ' ASL video')}
             hidden={!spans[s]} onClick={toggle} onError={() => setMessage('Unable to play this video in your browser.')} />
           {spans[s] ? <button className="icon expand" aria-label={'Expand ' + names[s]} onClick={() => openModal(s)}>
             <Maximize2 size={17}/></button>

@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, Circle, FileVideo, Languages, Play, Rotat
 import { Modal } from './Modal.jsx'
 import { prepareMeaning } from './meaning.mjs'
 import { blockedReason, translateTake, translationStatus } from './translateTake.mjs'
+import { practiceTake } from './practice.mjs'
 import './retake.css'
 
 const noTranslation = { stage: '', recognition: null, error: '' }
@@ -38,7 +39,7 @@ function release(session) {
   if (session.url) URL.revokeObjectURL(session.url)
 }
 
-export default function Retake({ draft, start, end, onApply, onClose }) {
+export default function Retake({ draft, start, end, practice = false, onApply, onClose }) {
   const active = useRef(null)
   const request = useRef(null)
   const output = useRef(null)
@@ -46,7 +47,7 @@ export default function Retake({ draft, start, end, onApply, onClose }) {
   const live = useRef(null)
   const player = useRef(null)
   const joining = useRef(false)
-  const [phase, setPhase] = useState('idle')
+  const [phase, setPhase] = useState(practice ? 'rendering' : 'idle')
   const [count, setCount] = useState(COUNTDOWN)
   const [elapsed, setElapsed] = useState(0)
   const [take, setTake] = useState(null)
@@ -59,6 +60,7 @@ export default function Retake({ draft, start, end, onApply, onClose }) {
   const [translation, setTranslation] = useState(noTranslation)
 
   useEffect(() => {
+    if (practice) return
     const controller = new AbortController()
     translationStatus(controller.signal)
       .then(setAvailable)
@@ -77,7 +79,7 @@ export default function Retake({ draft, start, end, onApply, onClose }) {
   }
 
   async function translate() {
-    if (finished.current || phase !== 'result' || !playable || !available || job.current || translation.recognition) return
+    if (practice || finished.current || phase !== 'result' || !playable || !available || job.current || translation.recognition) return
     const { takeDuration } = result
     if (blockedReason(take.blob, takeDuration)) return
     const controller = new AbortController()
@@ -119,6 +121,11 @@ export default function Retake({ draft, start, end, onApply, onClose }) {
       active.current = null
       discardOutput()
     }
+  }, [])
+
+  // Runs after the effect above, whose cleanup aborts this request on unmount.
+  useEffect(() => {
+    if (practice) startPractice()
   }, [])
 
   function reset(message = '') {
@@ -239,13 +246,37 @@ export default function Retake({ draft, start, end, onApply, onClose }) {
   function backToTake(message = '') {
     discardOutput()
     setResult(null)
-    setPhase('take')
+    setPhase(practice ? 'failed' : 'take')
     setError(message)
   }
 
-  async function render() {
-    if (!take || request.current) return
-    if (draft.blob.size > MAX_BYTES) return setError('The current video is over the 128 MiB editing limit.')
+  async function startPractice() {
+    if (request.current) return
+    const controller = new AbortController()
+    request.current = controller
+    setError('')
+    setPhase('rendering')
+    prepareMeaning()
+    let clip
+    try {
+      const response = await fetch('/practice/retake.mp4', { signal: controller.signal })
+      // A missing file can come back as the app's own page.
+      if (!response.ok || /^text\//.test(response.headers.get('content-type') ?? '')) throw new Error()
+      clip = await response.blob()
+      const recognition = await practiceTake()
+      if (request.current !== controller) return
+      setTranslation({ stage: '', recognition, error: '' })
+    } catch {
+      if (request.current === controller) backToTake('Couldn’t load the practice take. Please try again.')
+      return
+    }
+    request.current = null
+    await render(clip)
+  }
+
+  async function render(clip) {
+    if (!clip || request.current) return
+    if (draft.blob.size > MAX_BYTES) return backToTake('The current video is over the 128 MiB editing limit.')
     const controller = new AbortController()
     request.current = controller
     setError('')
@@ -260,7 +291,7 @@ export default function Retake({ draft, start, end, onApply, onClose }) {
           'x-cut-start': start.toFixed(6),
           'x-cut-end': end.toFixed(6),
         },
-        body: new Blob([draft.blob, take.blob]),
+        body: new Blob([draft.blob, clip]),
         signal: controller.signal,
       })
       if (!response.ok) {
@@ -321,7 +352,7 @@ export default function Retake({ draft, start, end, onApply, onClose }) {
   const rendering = phase === 'rendering'
   const translating = !!translation.stage
   const phrases = translation.recognition?.segments ?? []
-  const blocked = !result ? '' : blockedReason(take.blob, result.takeDuration)
+  const blocked = practice || !result ? '' : blockedReason(take.blob, result.takeDuration)
     || (available === false ? 'Sign-Speak isn’t set up here. You can still apply this take.' : '')
   const change = result ? result.duration - draft.duration : 0
   const changeText = Math.abs(change) < 0.005 ? 'Same length' : (change > 0 ? '+' : '−') + seconds(Math.abs(change))
@@ -371,7 +402,7 @@ export default function Retake({ draft, start, end, onApply, onClose }) {
             onError={() => backToTake('This browser couldn’t play the edited video. Please try again.')} />}
         </div>
         {phase === 'ready' && <p className="muted">Keep your face and both hands in the frame.</p>}
-        {(take || result) && <>
+        {!practice && (take || result) && <>
           <label className="retake-label"><span>New passage label <small>Optional</small></span>
             <input className="field" value={label} maxLength="200" placeholder="Your own description"
               disabled={rendering} onChange={event => setLabel(event.target.value)} />
@@ -381,14 +412,23 @@ export default function Retake({ draft, start, end, onApply, onClose }) {
             : take.uploaded ? 'Audio from this video may not be kept. Check the sound in the preview.'
               : 'This take has no sound. The replaced section may be silent.'}</p>
         </>}
-        {phase === 'result' && <section className="retake-translate" aria-label="Take translation">
+        {practice && phase === 'result' && <section className="retake-translate retake-simulated" aria-label="Simulated captions">
+          <div><strong>Simulated captions</strong>
+            <small>This animation uses fictional captions. Nothing goes to Sign-Speak.</small></div>
+          <ol tabIndex={0} aria-label="Simulated phrases">
+            {phrases.map((phrase, i) => <li key={i}>{phrase.text}</li>)}
+          </ol>
+        </section>}
+        {!practice && phase === 'result' && <section className="retake-translate" aria-label="Take translation">
           <div className="retake-translate-row">
-            <div role="status">{translation.stage === 'sending' ? 'Translating this take… This can take up to 4 minutes.'
+            <div role="status">{translation.stage === 'sending' ? 'Translating this take… This can take up to 4 minutes. Canceling may still use credits.'
               : translation.stage === 'matching' ? 'Translated. Getting ready to match notes on this device…'
                 : translation.recognition?.timed === false ? <><strong>Translated without usable timing</strong>
                   <small>Sign-Speak responded, but didn’t give usable phrase times. The whole take will be offered for review.</small></>
                 : phrases.length ? <strong>{phrases.length} translated {phrases.length === 1 ? 'phrase' : 'phrases'}</strong>
-                  : <small id="retake-consent">{blocked || 'Optional. Sends only this new clip, including any audio, to Sign-Speak and uses credits. Your notes stay on this device. By clicking, you confirm you have permission to send it.'}</small>}</div>
+                  : blocked ? <small id="retake-consent">{blocked}</small>
+                    : <div id="retake-consent"><strong>Optional Sign-Speak translation</strong>
+                      <small>Only this take and its audio go to Sign-Speak. Notes stay here. Translation uses credits and Sign-Speak may retain a copy. Click to confirm you have permission.</small></div>}</div>
             {translating
               ? <button className="btn small" onClick={stopTranslation}>{translation.stage === 'sending' ? 'Cancel translation' : 'Skip'}</button>
               : !phrases.length && <button className="btn small" aria-describedby="retake-consent"
@@ -413,11 +453,12 @@ export default function Retake({ draft, start, end, onApply, onClose }) {
           {(recording || phase === 'finishing') && <button className="btn primary" disabled={!recording} onClick={stop}><Square size={14} fill="currentColor" />Stop</button>}
           {phase === 'take' && <>
             <button className="btn" onClick={take.uploaded ? () => reset() : enableCamera}><RotateCcw size={16} />{take.uploaded ? 'Choose again' : 'Retake'}</button>
-            <button className="btn primary" disabled={!playable} onClick={render}><Play size={16} />Preview replacement</button>
+            <button className="btn primary" disabled={!playable} onClick={() => render(take.blob)}><Play size={16} />Preview replacement</button>
           </>}
-          {rendering && <button className="btn" onClick={() => backToTake()}><ArrowLeft size={16} />Back</button>}
+          {phase === 'failed' && <button className="btn primary" onClick={startPractice}><RotateCcw size={16} />Try again</button>}
+          {rendering && !practice && <button className="btn" onClick={() => backToTake()}><ArrowLeft size={16} />Back</button>}
           {phase === 'result' && <>
-            <button className="btn" disabled={translating} onClick={() => backToTake()}><ArrowLeft size={16} />Back</button>
+            {!practice && <button className="btn" disabled={translating} onClick={() => backToTake()}><ArrowLeft size={16} />Back</button>}
             <button className="btn" disabled={!playable} onClick={playJoins}><RotateCcw size={16} />Replay joins</button>
             <button className="btn primary" disabled={!playable || translating} onClick={apply}><Check size={17} />Apply replacement</button>
           </>}

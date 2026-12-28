@@ -7,6 +7,9 @@ dist/
 public/demo/
 *.manuscript
 *.mp4
+!public/practice/original.mp4
+!public/practice/retake.mp4
+.opencode/
 *.webm
 *.mov
 *.mkv

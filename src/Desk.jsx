@@ -3,6 +3,7 @@ import {
   ArrowLeft, ChevronLeft, ChevronRight, Columns2, Download, Pause, Play, Plus, Redo2, Repeat2, Undo2, Video
 } from 'lucide-react'
 import { pointFor } from './splice.mjs'
+import { isPractice, practiceRange } from './practice.mjs'
 import Filmstrip from './Filmstrip.jsx'
 import DocumentPanel from './DocumentPanel.jsx'
 import Retake from './Retake.jsx'
@@ -83,10 +84,27 @@ function DeskHeader({ book, draft, saveStatus, onHome, onCompare, onAppend, onVe
       <button className="icon" aria-label="Undo edit" title="Undo edit" disabled={parent < 0} onClick={() => onUndo(parent)}><Undo2 size={19}/></button>
       <button className="icon" aria-label="Redo edit" title="Redo edit" disabled={child < 0} onClick={() => onVersion(child)}><Redo2 size={19}/></button>
       <button className="btn" aria-label="Compare" title="Compare with original" onClick={onCompare}><Columns2 size={17}/><span>Compare</span></button>
-      <button className="btn" aria-label="Add revision" title="Add revision" onClick={onAppend}><Plus size={17}/><span>Add revision</span></button>
+      {!isPractice(book) && <button className="btn" aria-label="Add revision" title="Add revision" onClick={onAppend}><Plus size={17}/><span>Add revision</span></button>}
       <a className="btn" aria-label="Download video" title="Download video" href={draft.src} download={fileName(book.title, draft)}><Download size={17}/><span>Download</span></a>
     </div>
   </div>
+}
+
+function Guide({ version, ready, onSwap, onReset }) {
+  const waiting = version.notes.some(n => n.needsReview)
+  const step = !version.b
+    ? ready ? 'The train comes first. Preview a shorter take that puts the clock first.'
+      : 'The sample take fits the train and clock lines. Select them again to continue.'
+    : waiting ? 'The ideas switched places. Choose Review match to check where the question belongs.'
+      : 'Use Resolve when the feedback is addressed. Compare both versions or undo the edit.'
+  return <section className="desk-guide" aria-label="Practice guide">
+    <div>
+      <small>Practice · animated example, simulated captions</small>
+      <p role="status">{step}</p>
+    </div>
+    {!version.b && <button className="btn primary" onClick={ready ? onSwap : onReset}>
+      {ready ? <><Play size={16}/>Preview sample swap</> : 'Select both lines'}</button>}
+  </section>
 }
 
 function usePlayback(draft, range) {
@@ -190,11 +208,13 @@ function Editor(props) {
   const draft = version.b || book.a
   const side = version.b ? 'b' : 'a'
   const { duration } = draft
-  const [range, setRange] = useState(() => firstRange(version, draft, side))
+  const practice = isPractice(book)
+  const [range, setRange] = useState(() => practice && !version.b ? practiceRange : firstRange(version, draft, side))
   const [retaking, setRetaking] = useState(false)
   const player = usePlayback(draft, range)
   const { time, playing, seek, pause } = player
   const { start, end } = range
+  const ready = practice && !version.b && start === practiceRange.start && end === practiceRange.end
   const pins = useMemo(() => (version.notes ?? []).flatMap(note => {
     const at = pointFor(book, note)
     return at == null ? [] : [{ id: note.id, at, needsReview: !!note.needsReview }]
@@ -244,11 +264,13 @@ function Editor(props) {
     <DeskHeader {...props} draft={draft} onHome={leaving(props.onHome)} onCompare={leaving(props.onCompare)}
       onAppend={leaving(props.onAppend)} onVersion={leaving(props.onVersion)}
       onUndo={leaving(props.onUndo)}/>
+    {practice && <Guide version={version} ready={ready} onSwap={replace}
+      onReset={() => { setRange(practiceRange); seek(practiceRange.start) }}/>}
     <div className="desk-body" role="main">
       <section className="desk-stage" aria-label="Video editor">
         <div className="desk-screen">
           <video {...player.props} src={draft.src} poster={draft.poster} muted playsInline preload="auto"
-            aria-label={book.title + ' signed video'} onClick={player.toggle}/>
+            aria-label={book.title + (practice ? ' animated video' : ' signed video')} onClick={player.toggle}/>
         </div>
         {player.error && <p className="error" role="alert">{player.error}</p>}
         <div className="desk-transport" role="group" aria-label="Playback">
@@ -274,14 +296,14 @@ function Editor(props) {
           <TimeField label="End" value={end} min={Math.min(duration, start + SHORTEST)} max={duration} onCommit={value => adjust('end', value)}/>
           <button className="btn small" title="Set end to the playhead (O)" onClick={markOut}>Mark out</button>
           <span className="desk-length" title="Selection length">{(end - start).toFixed(2)} s <span>selected</span></span>
-          <button className="btn primary desk-replace" onClick={replace}><Video size={18}/>Replace selection</button>
+          {!practice && <button className="btn primary desk-replace" onClick={replace}><Video size={18}/>Replace selection</button>}
         </div>
       </section>
       <div className="desk-document">
         <DocumentPanel book={book} time={time} start={start} end={end} onRange={select} onSeek={seek} onPause={pause} onNotes={onNotes}/>
       </div>
     </div>
-    {retaking && <Retake draft={draft} start={start} end={end} onApply={onApply} onClose={() => setRetaking(false)}/>}
+    {retaking && <Retake draft={draft} start={start} end={end} practice={ready} onApply={onApply} onClose={() => setRetaking(false)}/>}
   </div>
 }
 

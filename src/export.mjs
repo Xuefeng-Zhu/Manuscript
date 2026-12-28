@@ -35,7 +35,7 @@ video{display:block;max-height:420px;width:100%;background:#161618;margin-top:10
 @media(max-width:600px){div{grid-template-columns:1fr;gap:4px}}
 </style></head><body><header><strong>Manuscript / Review</strong><h1>${title}</h1>
 <p>${rows.length} passages · ${notes.filter(n => !n.resolved).length} open notes · ${notes.filter(n => n.resolved).length} resolved</p>
-<small>${compared ? 'Labels compare translated text. Check the original signing. ' : ''}Source recordings are excluded.</small></header>`]
+<small>${project.practice ? 'Practice animation with simulated captions. ' : compared ? 'Labels compare captions. Check the original signing. ' : ''}Source recordings are excluded.</small></header>`]
   for (const [i, row] of rows.entries()) {
     pieces.push('<section><h2>' + (i + 1) + ' · ' + escape(kinds[status(project, row.kind)]) + (row.manual ? ' · Manually paired' : '') + '</h2><div>')
     for (const side of sides) {

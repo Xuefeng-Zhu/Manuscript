@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Camera, Check, MapPin, Pencil, Play, Trash2 } from 'lucide-react'
+import { TriangleAlert, Camera, Check, CheckCheck, Clock, Link2, MapPin, Pencil, Play, Trash2 } from 'lucide-react'
 import { time as clock, range } from './review.mjs'
 import { anchorFor, originFor, pointFor } from './splice.mjs'
 import CheckEdit from './CheckEdit.jsx'
@@ -23,10 +23,13 @@ function followFor(draft, note) {
 
 function Follow({ follow, confirmed }) {
   const { text, pending, uncertain } = follow
-  return <div className={'dp-follow' + (pending ? ' pending' : '')}>
-    <strong>{pending ? 'Needs confirmation' : <><Check size={13}/>{confirmed ? 'Phrase confirmed' : 'Matched to new take'}</>}</strong>
-    {uncertain ? <span>No clear match in the new take.</span>
-      : text && <span>{pending && 'Suggested: '}<q>{text}</q></span>}
+  const [kind, Icon, label, detail] = uncertain ? ['uncertain', TriangleAlert, 'Needs confirmation', 'No clear match']
+    : pending ? ['suggested', Clock, 'Suggested', 'Awaiting your approval']
+      : confirmed ? ['confirmed', Check, 'Phrase confirmed'] : ['matched', Link2, 'Auto-matched', 'By caption']
+  return <div className="dp-follow">
+    <div className="dp-line"><strong className={'dp-badge ' + kind}><Icon size={13} aria-hidden="true"/>{label}</strong>
+      {detail && <span className="dp-hint">{detail}</span>}</div>
+    {!uncertain && text && <q>{text}</q>}
   </div>
 }
 
@@ -39,19 +42,33 @@ function Note({ note, point, was, follow, onCheck, onJump, onChange, onMove, onR
   const unplaced = !!note.needsReview || note.follow === 'suggested' || note.follow === 'uncertain'
   const blocked = unplaced && !note.resolved
   const hint = unmapped ? 'Move this note first' : follow ? 'Review the match first' : 'Keep or move the position first'
+  const root = useRef(null)
+  const view = [draft != null, removing, unplaced, unmapped, !!follow].join()
+  const shown = useRef(view)
+  // An action can remove its own button, so keep focus inside the note.
+  useEffect(() => {
+    if (shown.current === view) return
+    shown.current = view
+    if (document.activeElement === document.body) root.current.querySelector('button:not(:disabled)')?.focus()
+  }, [view])
+  function check(e) {
+    // Safari does not focus a clicked button, and the dialog returns focus here.
+    e.currentTarget.focus()
+    onCheck()
+  }
   function save(e) {
     e.preventDefault()
     if (!draft.trim()) return
     onChange({ text: draft.trim() })
     setDraft(null)
   }
-  return <li className={'dp-note' + (note.resolved ? ' resolved' : '') + (note.needsReview || pending ? ' check' : '')}>
+  return <li ref={root} className={'dp-note' + (note.resolved ? ' resolved' : '') + (note.needsReview || pending ? ' check' : '')}>
     <div className="dp-line">
       {unmapped ? <span className="dp-flag">Original only</span>
         : <button className="dp-jump" aria-label={'Jump to ' + clock(point)} onClick={() => onJump(point)}><Play size={12}/>Jump to {clock(point)}</button>}
       {!unmapped && was != null && clock(was) !== clock(point) && <span className="dp-was">was {clock(was)}</span>}
-      {note.needsReview && !unmapped && !follow && onCheck && <button className="dp-flag edit" title="Compare before and after" onClick={onCheck}>Check edit</button>}
-      {note.resolved && <span className="dp-done"><Check size={13}/>Resolved</span>}
+      {note.needsReview && !unmapped && !follow && onCheck && <button className="dp-flag edit" title="Compare before and after" onClick={check}>Check edit</button>}
+      {note.resolved && <span className="dp-done"><CheckCheck size={14} aria-hidden="true"/>Resolved</span>}
     </div>
     {draft != null ? <form onSubmit={save} onKeyDown={e => {
       if (e.key === 'Escape' && !e.nativeEvent.isComposing) { e.stopPropagation(); setDraft(null) }
@@ -67,7 +84,7 @@ function Note({ note, point, was, follow, onCheck, onJump, onChange, onMove, onR
     {follow && !unmapped && <Follow follow={follow} confirmed={note.follow === 'confirmed'}/>}
     {unplaced && !unmapped && !follow && <p className="dp-hint">Estimated position · adjust if needed</p>}
     {(unplaced || unmapped || follow) && <div className="dp-tools">
-      {follow && !unmapped && <button className={'btn small' + (pending ? ' primary' : '')} onClick={onCheck}>{pending ? 'Review match' : 'Change phrase'}</button>}
+      {follow && !unmapped && <button className={'btn small' + (pending ? ' primary' : '')} onClick={check}>{pending ? 'Review match' : 'Change phrase'}</button>}
       {unplaced && !unmapped && !follow && <button className="btn small" onClick={() => onChange({ needsReview: false, follow: undefined })}><Check size={14}/>Keep position</button>}
       <button className="btn small" title="Pin this note to the current playhead" onClick={onMove}><MapPin size={14}/>Move here</button>
     </div>}

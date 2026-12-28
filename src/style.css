@@ -39,7 +39,8 @@ svg {flex:none;stroke-width:1.85}
 .btn:hover:not(:disabled) {border-color:#85868e}
 .btn.primary,.play {border-color:transparent;background:var(--lime);color:#14180b;font-weight:720}
 .btn.primary:hover:not(:disabled),.play:hover {background-color:#e2ff9c}
-.btn.small {font-size:13px;height:33px;padding-inline:12px;background-color:transparent;border-color:#525459}
+.btn.small {font-size:13px;height:33px;padding-inline:12px}
+.btn.small:not(.primary) {background-color:transparent;border-color:#525459}
 .btn.ghost {border-color:transparent;background:transparent}
 .icon {border-radius:6px;width:36px;height:36px;flex:none}
 .icon svg:not([width="17"]):not([width="18"]):not([width="19"]):not([width="22"]) {width:20px}
